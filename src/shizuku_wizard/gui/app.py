@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QCloseEvent, QFont, QFontDatabase, QIcon, QMouseEvent, QShowEvent
+from PySide6.QtGui import QCloseEvent, QFont, QFontDatabase, QIcon, QImage, QMouseEvent, QPixmap, QShowEvent
 from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget
 
 from shizuku_wizard.backend import AppBackend
@@ -26,9 +26,62 @@ BUNDLED_FONTS_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
 def _load_app_icon() -> QIcon:
     if APP_ICON_PATH.is_file():
         icon = QIcon(str(APP_ICON_PATH))
-        if not icon.isNull():
+        if not icon.isNull() and icon.availableSizes():
             return icon
-    return make_icon("water_drop", "#006A65", 32)
+        # Fallback when PyInstaller omits Qt's qico.dll imageformat plugin:
+        # decode the bundled .ico via Pillow (always bundled) into multi-size QPixmaps.
+        try:
+            from PIL import Image
+
+            built = QIcon()
+            with Image.open(APP_ICON_PATH) as src:
+                base = src.convert("RGBA")
+                for sz in (16, 24, 32, 48, 64, 128, 256):
+                    resized = base.resize((sz, sz), Image.Resampling.LANCZOS)
+                    raw = resized.tobytes("raw", "RGBA")
+                    qimg = QImage(raw, sz, sz, sz * 4, QImage.Format.Format_RGBA8888).copy()
+                    built.addPixmap(QPixmap.fromImage(qimg))
+            if not built.isNull():
+                return built
+        except Exception:  # noqa: BLE001
+            pass
+    return make_icon("water_drop", "#006A65", 64)
+
+
+def _apply_windows_taskbar_icon(hwnd: int) -> None:
+    """Set native Win32 WM_SETICON directly from shizuku_wizard.ico so taskbar icon never falls back."""
+    if sys.platform != "win32" or not hwnd or not APP_ICON_PATH.is_file():
+        return
+    try:
+        user32 = ctypes.windll.user32
+        image_icon = 1
+        lr_loadfromfile = 0x0010
+        wm_seticon = 0x0080
+        icon_small = 0
+        icon_big = 1
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.LoadImageW.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_wchar_p,
+            ctypes.c_uint,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint,
+        ]
+        user32.SendMessageW.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint,
+            ctypes.c_size_t,
+            ctypes.c_void_p,
+        ]
+        hicon_big = user32.LoadImageW(None, str(APP_ICON_PATH), image_icon, 256, 256, lr_loadfromfile)
+        hicon_small = user32.LoadImageW(None, str(APP_ICON_PATH), image_icon, 32, 32, lr_loadfromfile)
+        if hicon_big:
+            user32.SendMessageW(ctypes.c_void_p(hwnd), wm_seticon, icon_big, hicon_big)
+        if hicon_small:
+            user32.SendMessageW(ctypes.c_void_p(hwnd), wm_seticon, icon_small, hicon_small)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _set_windows_app_id() -> None:
@@ -93,7 +146,9 @@ class ShizukuWindow(QMainWindow):
         super().showEvent(event)
         if not self._dwm_applied:
             self._dwm_applied = True
-            _apply_windows_dwm_round_corners(int(self.winId()))
+            hwnd = int(self.winId())
+            _apply_windows_dwm_round_corners(hwnd)
+            _apply_windows_taskbar_icon(hwnd)
 
     def _edges_at(self, global_pos) -> Qt.Edge:
         if self.isMaximized():

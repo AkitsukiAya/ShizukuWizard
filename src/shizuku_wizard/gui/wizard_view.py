@@ -341,8 +341,9 @@ class WizardView(QWidget):
 
         desc = QLabel(t("wizard.step1.desc"))
         desc.setProperty("role", "muted")
-        desc.setStyleSheet("font-size: 14px;")
-        desc.setWordWrap(False)
+        desc.setStyleSheet("font-size: 13.5px;")
+        desc.setWordWrap(True)
+        desc.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(desc)
         lay.addSpacing(12)
