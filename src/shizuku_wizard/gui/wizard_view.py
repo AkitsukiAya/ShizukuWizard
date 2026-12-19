@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import platform
 
-from PySide6.QtCore import QPointF, Qt, QThread, Signal
+from PySide6.QtCore import QPointF, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QRadialGradient
 from PySide6.QtWidgets import (
     QFrame,
@@ -480,16 +480,18 @@ class WizardView(QWidget):
 
         self._scan_info_box = QFrame()
         self._scan_info_box.setObjectName("scanInfoBox")
+        self._scan_info_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._scan_info_box.setStyleSheet(
             "#scanInfoBox { background-color: #D7F5F2; border: 1px solid #9BD9D3; border-radius: 14px; }"
         )
         sil = QHBoxLayout(self._scan_info_box)
-        sil.setContentsMargins(14, 10, 14, 10)
+        sil.setContentsMargins(14, 12, 14, 12)
         sil.setSpacing(10)
         self._scan_spinner = StatusIconWidget("loading")
         self._scan_spinner.hide()
         self._scan_info_lbl = QLabel()
         self._scan_info_lbl.setWordWrap(True)
+        self._scan_info_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._scan_info_lbl.setStyleSheet(
             "background: transparent; border: none; color: #004D49; font-size: 12.5px; font-weight: 600;"
         )
@@ -506,13 +508,15 @@ class WizardView(QWidget):
 
         self._conn_err_box = QFrame()
         self._conn_err_box.setObjectName("connErrBox")
+        self._conn_err_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._conn_err_box.setStyleSheet(
             "#connErrBox { background-color: #FFDAD6; border: 1px solid #F2B8B5; border-radius: 14px; }"
         )
         cel = QVBoxLayout(self._conn_err_box)
-        cel.setContentsMargins(14, 10, 14, 10)
+        cel.setContentsMargins(14, 12, 14, 12)
         self._conn_err_lbl = QLabel()
         self._conn_err_lbl.setWordWrap(True)
+        self._conn_err_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._conn_err_lbl.setStyleSheet(
             "background: transparent; border: none; color: #690005; font-size: 12.5px; font-weight: 600;"
         )
@@ -540,10 +544,19 @@ class WizardView(QWidget):
         return w
 
     def _relayout_card(self) -> None:
+        self._scan_info_lbl.updateGeometry()
+        self._scan_info_box.updateGeometry()
+        self._conn_err_lbl.updateGeometry()
+        self._conn_err_box.updateGeometry()
+        cur = self._stack.currentWidget()
+        if cur is not None and cur.layout() is not None:
+            cur.layout().activate()
+            cur.updateGeometry()
         self._stack.updateGeometry()
         if self._card.layout() is not None:
             self._card.layout().activate()
         self._card.adjustSize()
+        QTimer.singleShot(0, self._card.adjustSize)
 
     def go_step(self, index: int) -> None:
         self._stack.setCurrentIndex(index)
