@@ -1,0 +1,569 @@
+"""Optional online Japanese event-name catalog with local cache in ``work/``.
+
+Fetches public community event/episode titles (``events.json`` and
+``eventStories.json``) at runtime and caches a compact index under the
+git-ignored ``work/event_catalog_cache.json`` so zero game data is bundled in
+the repository.  Network failures are always swallowed gracefully and fall back
+to pure local OCR.
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import re
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+CATALOG_CACHE_FILENAME = "event_catalog_cache.json"
+CACHE_TTL_SECONDS = 24 * 3600
+
+EVENTS_URLS = (
+    # Primary: same Japanese master-data source used by pjsk.moe (Moesekai)
+    "https://metadata.exmeaning.com/jp/master/events.json",
+    # Fallbacks: CN-friendly CDN mirrors and community GitHub Pages/raw
+    "https://cdn.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/events.json",
+    "https://fastly.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/events.json",
+    "https://gcore.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/events.json",
+    "https://sekai-world.github.io/sekai-master-db-diff/events.json",
+    "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-diff/main/events.json",
+)
+EVENT_STORIES_URLS = (
+    "https://metadata.exmeaning.com/jp/master/eventStories.json",
+    "https://cdn.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/eventStories.json",
+    "https://fastly.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/eventStories.json",
+    "https://gcore.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/eventStories.json",
+    "https://sekai-world.github.io/sekai-master-db-diff/eventStories.json",
+    "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-diff/main/eventStories.json",
+)
+# Public CORS-* scenario CDN provided by Moesekai (https://pjsk.moe):
+# Cloudflare main line + EdgeOne backup line (CN-friendly).
+SCENARIO_DOMAINS = (
+    "https://storage.pjsk.moe",
+    "https://storage.exmeaning.com",
+)
+SCENARIO_CACHE_DIRNAME = "scenario_cache"
+
+
+def _norm(text: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", text or "").lower()
+    return "".join(ch for ch in nfkc if ch.isalnum())
+
+
+def _fetch_json(urls: tuple[str, ...], *, timeout: float = 8.0) -> Any | None:
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "ShizukuWizard/0.1"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            continue
+    return None
+
+
+@dataclass(slots=True)
+class EventCatalogEntry:
+    event_id: int
+    name: str
+    episode_titles: list[str]
+    assetbundle_name: str = ""
+    scenario_ids: list[str] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.scenario_ids is None:
+            self.scenario_ids = []
+
+
+class EventCatalog:
+    """Resolve noisy OCR logo/chapter strings to exact official Japanese event names."""
+
+    def __init__(self, entries: list[EventCatalogEntry] | None = None) -> None:
+        self.entries: list[EventCatalogEntry] = entries or []
+
+    @classmethod
+    def load_or_fetch(
+        cls,
+        work_dir: Path,
+        *,
+        ttl_seconds: float = CACHE_TTL_SECONDS,
+        allow_network: bool = True,
+    ) -> EventCatalog:
+        cache_path = work_dir / CATALOG_CACHE_FILENAME
+        cached_entries: list[EventCatalogEntry] = []
+        cache_fresh = False
+        if cache_path.is_file():
+            try:
+                payload = json.loads(cache_path.read_text(encoding="utf-8"))
+                fetched_at = float(payload.get("fetched_at", 0.0))
+                raw_entries = payload.get("entries") or []
+                for item in raw_entries:
+                    if isinstance(item, dict) and item.get("name"):
+                        cached_entries.append(
+                            EventCatalogEntry(
+                                event_id=int(item.get("id", 0)),
+                                name=str(item["name"]),
+                                episode_titles=[str(t) for t in (item.get("episodes") or []) if t],
+                                assetbundle_name=str(item.get("assetbundle") or ""),
+                                scenario_ids=[str(s) for s in (item.get("scenarios") or []) if s],
+                            )
+                        )
+                has_scenario_meta = any(e.assetbundle_name and e.scenario_ids for e in cached_entries)
+                if cached_entries and has_scenario_meta and (time.time() - fetched_at) < ttl_seconds:
+                    cache_fresh = True
+            except (OSError, ValueError, TypeError):
+                cached_entries = []
+
+        if cache_fresh or not allow_network:
+            return cls(cached_entries)
+
+        fresh = cls._fetch_from_network()
+        if fresh:
+            try:
+                work_dir.mkdir(parents=True, exist_ok=True)
+                data = {
+                    "fetched_at": time.time(),
+                    "entries": [
+                        {
+                            "id": e.event_id,
+                            "name": e.name,
+                            "episodes": e.episode_titles,
+                            "assetbundle": e.assetbundle_name,
+                            "scenarios": e.scenario_ids,
+                        }
+                        for e in fresh
+                    ],
+                }
+                tmp = cache_path.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                tmp.replace(cache_path)
+            except OSError:
+                pass
+            return cls(fresh)
+
+        return cls(cached_entries)
+
+    @staticmethod
+    def _fetch_from_network() -> list[EventCatalogEntry]:
+        events_raw = _fetch_json(EVENTS_URLS)
+        if not isinstance(events_raw, list):
+            return []
+        stories_raw = _fetch_json(EVENT_STORIES_URLS)
+        episodes_by_event: dict[int, tuple[str, list[str], list[str]]] = {}
+        if isinstance(stories_raw, list):
+            for story in stories_raw:
+                if not isinstance(story, dict):
+                    continue
+                ev_id = story.get("eventId")
+                ab = str(story.get("assetbundleName") or "").strip()
+                eps = story.get("eventStoryEpisodes")
+                if isinstance(ev_id, int) and isinstance(eps, list):
+                    titles: list[str] = []
+                    sc_ids: list[str] = []
+                    for ep in eps:
+                        if not isinstance(ep, dict):
+                            continue
+                        titles.append(str(ep.get("title") or "").strip())
+                        sc_ids.append(str(ep.get("scenarioId") or "").strip())
+                    episodes_by_event[ev_id] = (ab, [t for t in titles if t], sc_ids)
+
+        entries: list[EventCatalogEntry] = []
+        for ev in events_raw:
+            if not isinstance(ev, dict):
+                continue
+            ev_id = ev.get("id")
+            name = str(ev.get("name") or "").strip()
+            if isinstance(ev_id, int) and name:
+                ab, ep_titles, sc_ids = episodes_by_event.get(ev_id, ("", [], []))
+                entries.append(
+                    EventCatalogEntry(
+                        event_id=ev_id,
+                        name=name,
+                        episode_titles=ep_titles,
+                        assetbundle_name=ab,
+                        scenario_ids=sc_ids,
+                    )
+                )
+        return entries
+
+    def resolve_title(
+        self,
+        *,
+        logo_hint: str = "",
+        chapter_subtitles: list[str] | None = None,
+    ) -> str | None:
+        """Match an event's official Japanese title via chapter subtitles and/or logo OCR.
+
+        Supports standard 8-episode events as well as special multi-chapter events
+        (World Link 1st/2nd/3rd/Finale with 2-char subtitles like '日常'/'友達',
+        and 20-episode Memories collections).
+        """
+        if not self.entries:
+            return None
+
+        cleaned_logo = re.sub(r"world\s*link", " ", logo_hint, flags=re.IGNORECASE).strip()
+        norm_subs = [_norm(s) for s in (chapter_subtitles or []) if len(_norm(s)) >= 2]
+        norm_logo = _norm(cleaned_logo)
+
+        # 1) Episode-title voting (highest precision; works even when stylized logos fail OCR)
+        if norm_subs:
+            scored: list[tuple[int, float, float, EventCatalogEntry]] = []
+            for entry in self.entries:
+                if not entry.episode_titles:
+                    continue
+                entry_eps = [_norm(ep) for ep in entry.episode_titles if ep]
+                hits = 0
+                specificity = 0.0
+                for sub in norm_subs:
+                    # Short 2-char World Link titles ('日常', '友達', '責任') require exact match
+                    min_ratio = 0.99 if len(sub) <= 2 else 0.80
+                    best_r = max((difflib.SequenceMatcher(None, sub, ep).ratio() for ep in entry_eps), default=0.0)
+                    if best_r >= min_ratio:
+                        hits += 1
+                        specificity += best_r * min(len(sub), 12)
+                if hits > 0:
+                    logo_tiebreak = (
+                        difflib.SequenceMatcher(None, norm_logo, _norm(entry.name)).ratio()
+                        if len(norm_logo) >= 3
+                        else 0.0
+                    )
+                    scored.append((hits, specificity + logo_tiebreak * 4.0, logo_tiebreak, entry))
+            if scored:
+                scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+                top_hits, top_spec, top_logo, top_entry = scored[0]
+                second_hits = scored[1][0] if len(scored) > 1 else 0
+                # Accept if >=2 subtitles matched, or a single specific/unique match, or supported by logo
+                if (
+                    top_hits >= 2
+                    or (top_hits == 1 and second_hits == 0 and top_spec >= 3.5)
+                    or (top_hits == 1 and top_logo >= 0.45)
+                ):
+                    return top_entry.name
+
+        # 2) Fuzzy match against real event names using logo OCR keywords
+        if len(norm_logo) >= 3:
+            logo_tokens = [tok for tok in (_norm(w) for w in cleaned_logo.split()) if len(tok) >= 2]
+            best_name_entry: EventCatalogEntry | None = None
+            best_name_score = 0.0
+            for entry in self.entries:
+                if not entry.episode_titles:
+                    continue
+                norm_name = _norm(entry.name)
+                if not norm_name:
+                    continue
+                seq_ratio = difflib.SequenceMatcher(None, norm_logo, norm_name).ratio()
+                token_bonus = 0.0
+                if logo_tokens:
+                    matched_tokens = sum(1 for tok in logo_tokens if tok in norm_name)
+                    token_bonus = 0.25 * (matched_tokens / len(logo_tokens))
+                total = seq_ratio + token_bonus
+                if total > best_name_score:
+                    best_name_score = total
+                    best_name_entry = entry
+            if best_name_entry is not None and best_name_score >= 0.68:
+                return best_name_entry.name
+
+        return None
+
+    def _find_entry_by_name(self, event_name: str) -> EventCatalogEntry | None:
+        target = _norm(event_name)
+        if not target:
+            return None
+        for entry in self.entries:
+            if _norm(entry.name) == target:
+                return entry
+        return None
+
+    def get_episode_title(self, event_name: str, chapter_number: int) -> str | None:
+        """Return the official Japanese title for 1-based ``chapter_number`` in ``event_name``."""
+        if chapter_number <= 0:
+            return None
+        entry = self._find_entry_by_name(event_name)
+        if entry is None or chapter_number > len(entry.episode_titles):
+            return None
+        return entry.episode_titles[chapter_number - 1] or None
+
+    def get_episode_count(self, event_name: str) -> int | None:
+        """Return the total number of episodes recorded for ``event_name``, if known."""
+        entry = self._find_entry_by_name(event_name)
+        if entry is None or not entry.episode_titles:
+            return None
+        return len(entry.episode_titles)
+
+    def find_episode_number(self, event_name: str, subtitle: str) -> int | None:
+        """Map an episode subtitle (e.g. World Link card title) to its 1-based episode number."""
+        sub_norm = _norm(subtitle)
+        if len(sub_norm) < 2:
+            return None
+        entry = self._find_entry_by_name(event_name) if event_name else None
+        if entry is None or not entry.episode_titles:
+            return None
+        for idx, ep in enumerate(entry.episode_titles, start=1):
+            if _norm(ep) == sub_norm:
+                return idx
+        best_idx: int | None = None
+        best_score = 0.0
+        for idx, ep in enumerate(entry.episode_titles, start=1):
+            ep_norm = _norm(ep)
+            if not ep_norm:
+                continue
+            ratio = difflib.SequenceMatcher(None, sub_norm, ep_norm).ratio()
+            if ratio > best_score:
+                best_score = ratio
+                best_idx = idx
+        return best_idx if best_score >= 0.78 else None
+
+    def fetch_event_dialogues(
+        self,
+        work_dir: Path,
+        event_name: str,
+        *,
+        from_chapter: int = 1,
+        allow_network: bool = True,
+    ) -> dict[int, list[str]]:
+        """Fetch and cache normalized dialogue lines per chapter for ``event_name``.
+
+        Uses Moesekai's public scenario CDN (Cloudflare main + EdgeOne backup)
+        and caches compact normalized lines under ``work/scenario_cache/``.
+        """
+        entry = self._find_entry_by_name(event_name)
+        if entry is None or not entry.assetbundle_name or not entry.scenario_ids:
+            return {}
+
+        cache_dir = work_dir / SCENARIO_CACHE_DIRNAME
+        cache_file = cache_dir / f"event_{entry.event_id}.json"
+        cached: dict[int, list[str]] = {}
+        if cache_file.is_file():
+            try:
+                raw_map = json.loads(cache_file.read_text(encoding="utf-8"))
+                if isinstance(raw_map, dict):
+                    for k, v in raw_map.items():
+                        if isinstance(v, list):
+                            cached[int(k)] = [str(s) for s in v if s]
+            except (OSError, ValueError, TypeError):
+                cached = {}
+
+        updated = False
+        for idx, sc_id in enumerate(entry.scenario_ids, start=1):
+            if idx < from_chapter or not sc_id:
+                continue
+            if cached.get(idx):
+                continue
+            if not allow_network:
+                continue
+            urls = tuple(
+                f"{domain}/sekai-jp-assets/event_story/{entry.assetbundle_name}/scenario/{sc_id}.json"
+                for domain in SCENARIO_DOMAINS
+            )
+            payload = _fetch_json(urls, timeout=8.0)
+            if not isinstance(payload, dict):
+                continue
+            talks: list[str] = []
+            for item in payload.get("TalkData") or []:
+                if isinstance(item, dict):
+                    normed = _norm(str(item.get("Body") or ""))
+                    if len(normed) >= 5:
+                        talks.append(normed)
+            if talks:
+                cached[idx] = talks
+                updated = True
+
+        if updated:
+            try:
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                tmp = cache_file.with_suffix(".json.tmp")
+                tmp.write_text(
+                    json.dumps({str(k): v for k, v in sorted(cached.items())}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                tmp.replace(cache_file)
+            except OSError:
+                pass
+        return cached
+
+
+def match_dialogue_candidates(
+    ocr_texts: list[str],
+    chapter_dialogues: dict[int, list[str]],
+    *,
+    min_chapter: int = 1,
+) -> dict[int, tuple[float, int]]:
+    """Return ``{chapter: (best_score, best_line_index)}`` for all matching chapters ``>= min_chapter``."""
+    if not chapter_dialogues or not ocr_texts:
+        return {}
+    joined = _norm("".join(ocr_texts))
+    candidates = [s for s in (_norm(t) for t in ocr_texts) if len(s) >= 6]
+    if len(joined) >= 6 and joined not in candidates:
+        candidates.insert(0, joined)
+    if not candidates:
+        return {}
+
+    matched: dict[int, tuple[float, int]] = {}
+    for ch, lines in sorted(chapter_dialogues.items()):
+        if ch < min_chapter or not lines:
+            continue
+        ch_best = 0.0
+        ch_idx = 0
+        for probe in candidates:
+            for idx, raw_line in enumerate(lines):
+                line = _norm(raw_line)
+                if len(line) < 5:
+                    continue
+                if len(probe) >= 7 and (probe in line or line in probe):
+                    ratio = 0.98
+                else:
+                    ratio = difflib.SequenceMatcher(None, probe, line).ratio()
+                if ratio > ch_best:
+                    ch_best = ratio
+                    ch_idx = idx
+        if ch_best >= 0.78:
+            matched[ch] = (ch_best, ch_idx)
+    return matched
+
+
+def match_chapter_by_dialogue(
+    ocr_texts: list[str],
+    chapter_dialogues: dict[int, list[str]],
+    *,
+    min_chapter: int = 1,
+) -> int | None:
+    """Match OCR dialogue text from the bottom speech box to a unique chapter number.
+
+    Only considers chapters ``>= min_chapter`` and requires a strong, unambiguous
+    match (exact substring or >= 0.78 sequence similarity on >= 6 normalized chars)
+    so short generic lines like 'うん' or 'そうだね' never cause false chapter jumps.
+    """
+    matched = match_dialogue_candidates(ocr_texts, chapter_dialogues, min_chapter=min_chapter)
+    if not matched:
+        return None
+    ordered = sorted(matched.items(), key=lambda kv: kv[1][0], reverse=True)
+    best_ch, (best_score, _best_idx) = ordered[0]
+    if len(ordered) > 1:
+        second_score = ordered[1][1][0]
+        if best_score - second_score < 0.08:
+            return None
+    return best_ch
+
+
+class ContinuousDialogueTracker:
+    """Tracks continuous-reading chapter transitions via multi-line dialogue confirmation.
+
+    - Requires ``confirm_lines`` (default 3) consecutive distinct dialogue lines
+      that narrow down to a single chapter ``> current_chapter`` before advancing.
+      If 3 lines are still ambiguous across multiple chapters, continues scanning
+      until a unique chapter is locked.
+    - Dynamically switches between normal polling and high-frequency polling
+      (``fast_mode``): speeds up when approaching the tail of the current chapter
+      or while collecting candidate lines, and stays fast for ``settle_lines``
+      distinct lines in the new chapter before slowing back down.
+    """
+
+    def __init__(
+        self,
+        start_chapter: int,
+        *,
+        confirm_lines: int = 3,
+        settle_lines: int = 3,
+        near_end_ratio: float = 0.78,
+        near_end_min_tail: int = 8,
+    ) -> None:
+        self.current_chapter = start_chapter
+        self.confirm_lines = max(1, confirm_lines)
+        self.settle_lines = max(1, settle_lines)
+        self.near_end_ratio = near_end_ratio
+        self.near_end_min_tail = max(1, near_end_min_tail)
+        self.fast_mode = False
+        self._last_probe_norm = ""
+        self._candidate_chapters: set[int] = set()
+        self._candidate_streak = 0
+        self._post_switch_streak = self.settle_lines
+        self._near_end = False
+
+    def _is_line_near_end(self, chapter: int, line_idx: int, chapter_dialogues: dict[int, list[str]]) -> bool:
+        lines = chapter_dialogues.get(chapter) or []
+        total = len(lines)
+        if total <= 0:
+            return False
+        tail_count = max(self.near_end_min_tail, int(round(total * (1.0 - self.near_end_ratio))))
+        return line_idx >= max(0, total - tail_count)
+
+    def _refresh_fast_mode(self) -> None:
+        self.fast_mode = bool(
+            self._near_end
+            or self._candidate_streak > 0
+            or self._post_switch_streak < self.settle_lines
+        )
+
+    def observe(
+        self,
+        ocr_texts: list[str],
+        chapter_dialogues: dict[int, list[str]],
+    ) -> int | None:
+        """Feed one OCR reading of the bottom dialogue box; return new chapter when locked."""
+        if not ocr_texts or not chapter_dialogues:
+            return None
+        probe_norm = _norm("".join(ocr_texts))
+        if len(probe_norm) < 6:
+            return None
+        # Deduplicate repeated OCR polls of the same on-screen dialogue line.
+        if self._last_probe_norm and (
+            probe_norm == self._last_probe_norm
+            or difflib.SequenceMatcher(None, probe_norm, self._last_probe_norm).ratio() >= 0.93
+        ):
+            return None
+
+        matches = match_dialogue_candidates(ocr_texts, chapter_dialogues, min_chapter=self.current_chapter)
+        if not matches:
+            return None
+
+        self._last_probe_norm = probe_norm
+        top_score = max(score for score, _idx in matches.values())
+        strong = {ch for ch, (sc, _idx) in matches.items() if sc >= top_score - 0.08}
+
+        if self.current_chapter in strong:
+            if len(strong) == 1 or self._candidate_streak == 0:
+                # Confirmed still in current chapter: update tail detection & post-switch settle count.
+                self._candidate_chapters.clear()
+                self._candidate_streak = 0
+                _sc, line_idx = matches[self.current_chapter]
+                self._near_end = self._is_line_near_end(self.current_chapter, line_idx, chapter_dialogues)
+                if self._post_switch_streak < self.settle_lines:
+                    self._post_switch_streak += 1
+            self._refresh_fast_mode()
+            return None
+
+        next_chs = {ch for ch in strong if ch > self.current_chapter}
+        if not next_chs:
+            self._refresh_fast_mode()
+            return None
+
+        if not self._candidate_chapters:
+            self._candidate_chapters = set(next_chs)
+            self._candidate_streak = 1
+        else:
+            overlap = self._candidate_chapters & next_chs
+            if overlap:
+                self._candidate_chapters = overlap
+                self._candidate_streak += 1
+            else:
+                self._candidate_chapters = set(next_chs)
+                self._candidate_streak = 1
+
+        if self._candidate_streak >= self.confirm_lines and len(self._candidate_chapters) == 1:
+            new_ch = next(iter(self._candidate_chapters))
+            self.current_chapter = new_ch
+            self._candidate_chapters.clear()
+            self._candidate_streak = 0
+            self._post_switch_streak = 0
+            _sc, line_idx = matches[new_ch]
+            self._near_end = self._is_line_near_end(new_ch, line_idx, chapter_dialogues)
+            self._refresh_fast_mode()
+            return new_ch
+
+        self._refresh_fast_mode()
+        return None

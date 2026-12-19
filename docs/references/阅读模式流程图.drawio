@@ -1,0 +1,442 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="第 1 页" id="-BL9ZOWGrwtom--21ufB">
+    <mxGraphModel dx="2120" dy="1018" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="R_pkRntVi6j1vKirbSoq-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="用户启动程序" vertex="1">
+          <mxGeometry height="60" width="120" x="30" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="当前是否位于pjsk主界面？" vertex="1">
+          <mxGeometry height="60" width="120" x="180" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-3" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-1" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-2" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="130" y="240" as="sourcePoint" />
+            <mxPoint x="180" y="190" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="请用户给出阅读指令" vertex="1">
+          <mxGeometry height="60" width="120" x="340" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="弹出提示 请用户回到主界面" vertex="1">
+          <mxGeometry height="60" width="120" x="340" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-6" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-2" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-5" value="">
+          <mxGeometry height="50" relative="1" width="50" x="-0.4444" as="geometry">
+            <mxPoint x="290" y="270" as="sourcePoint" />
+            <mxPoint x="340" y="220" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-8" connectable="0" parent="R_pkRntVi6j1vKirbSoq-6" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="0.2855" y="2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-7" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-2" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-4" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="280" y="310" as="sourcePoint" />
+            <mxPoint x="330" y="260" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-9" connectable="0" parent="R_pkRntVi6j1vKirbSoq-7" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="0.0095" y="-1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-10" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-5" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-2" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="380" y="140" as="sourcePoint" />
+            <mxPoint x="430" y="90" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-15" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="情况a:无限循环" vertex="1">
+          <mxGeometry height="120" width="60" x="290" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-17" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="情况b:用户给定阅读活动数量" vertex="1">
+          <mxGeometry height="120" width="60" x="370" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-155" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-18" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-126">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-18" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="情况c:用户给定阅读章节" vertex="1">
+          <mxGeometry height="120" width="60" x="450" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-20" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-4" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-15" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.25" as="geometry">
+            <mxPoint x="250" y="340" as="sourcePoint" />
+            <mxPoint x="300" y="290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-21" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-4" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-17" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.1333" as="geometry">
+            <mxPoint x="470" y="340" as="sourcePoint" />
+            <mxPoint x="390" y="400" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-22" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-4" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-18" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.5667" as="geometry">
+            <mxPoint x="430" y="320" as="sourcePoint" />
+            <mxPoint x="430" y="380" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-23" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="进入选择活动页面，点击右上角沙漏，选择未读/skip，进入位于排在最上面的章节" vertex="1">
+          <mxGeometry height="70" width="120" x="170" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-24" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="浏览整个活动，观察并记录SKIP的章节，以及最新未读章节" vertex="1">
+          <mxGeometry height="60" width="120" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-25" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-15" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-23" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="310" y="560" as="sourcePoint" />
+            <mxPoint x="360" y="510" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-26" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-23" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=1;entryY=0.5;entryDx=0;entryDy=0;exitX=-0.005;exitY=0.577;exitDx=0;exitDy=0;exitPerimeter=0;" target="R_pkRntVi6j1vKirbSoq-24" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="130" y="620" as="sourcePoint" />
+            <mxPoint x="180" y="570" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-27" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="选择编号最小的skip章节，选择无语音，不要选择连续阅读复选框" vertex="1">
+          <mxGeometry height="70" width="120" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-28" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-24" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-30" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.4118" as="geometry">
+            <mxPoint x="130" y="640" as="sourcePoint" />
+            <mxPoint x="180" y="590" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-30" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="是否存在skip章节？" vertex="1">
+          <mxGeometry height="70" width="120" x="160" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-32" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-30" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=1;entryY=0.5;entryDx=0;entryDy=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-27" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.0233" as="geometry">
+            <mxPoint x="310" y="670" as="sourcePoint" />
+            <mxPoint x="130" y="650" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-33" connectable="0" parent="R_pkRntVi6j1vKirbSoq-32" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.107" y="2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-34" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="选择最新未读章节，选择无语音，选择连续阅读复选框" vertex="1">
+          <mxGeometry height="70" width="120" x="161" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-35" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-30" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.653;exitY=1.013;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.647;entryY=0.025;entryDx=0;entryDy=0;entryPerimeter=0;" target="R_pkRntVi6j1vKirbSoq-34" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="270" y="720" as="sourcePoint" />
+            <mxPoint x="210" y="690" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-36" connectable="0" parent="R_pkRntVi6j1vKirbSoq-35" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="0.0607" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-156" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-37" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-44">
+          <mxGeometry relative="1" x="0.0302" as="geometry">
+            <Array as="points">
+              <mxPoint x="60" y="1280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-37" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="读完后退出，再检查一次是否仍存在skip或叹号未读章节？" vertex="1">
+          <mxGeometry height="70" width="120" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-38" edge="1" parent="1" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=0.999;entryY=0.578;entryDx=0;entryDy=0;entryPerimeter=0;" target="R_pkRntVi6j1vKirbSoq-37" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="160" y="760" as="sourcePoint" />
+            <mxPoint x="150" y="800" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-39" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-37" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=0.25;entryY=1;entryDx=0;entryDy=0;exitX=0.25;exitY=0;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-27" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="10" y="710" as="sourcePoint" />
+            <mxPoint x="60" y="660" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-42" connectable="0" parent="R_pkRntVi6j1vKirbSoq-39" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.3643" y="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-148" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-44" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-118">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-44" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="用户手动或读完自动退出" vertex="1">
+          <mxGeometry height="60" width="120" x="430" y="1250" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-152" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-45" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-46">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-45" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="在剧情中：点击右上角三点，点击skip回到选章页面" vertex="1">
+          <mxGeometry height="60" width="120" x="280" y="1420" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-154" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-46" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-47">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-46" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="在选章页面：点击左上角返回吗，回到选择活动页面" vertex="1">
+          <mxGeometry height="60" width="120" x="430" y="1420" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-47" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="在选择活动页面：按标准流程退出到主页面" vertex="1">
+          <mxGeometry height="60" width="120" x="570" y="1420" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-48" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-37" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-23" value="">
+          <mxGeometry height="50" relative="1" width="50" x="-0.8599" as="geometry">
+            <Array as="points">
+              <mxPoint x="-70" y="755" />
+              <mxPoint x="-70" y="470" />
+              <mxPoint x="230" y="470" />
+            </Array>
+            <mxPoint x="-150" y="780" as="sourcePoint" />
+            <mxPoint x="-100" y="730" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-49" connectable="0" parent="R_pkRntVi6j1vKirbSoq-48" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="-0.4482" y="2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-81" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-76" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-79">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-76" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="进入选择活动页面，点击右上角沙漏，选择未读/skip，进入位于排在最上面的章节，记此时为第一个活动" vertex="1">
+          <mxGeometry height="110" width="120" x="391" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-105" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-79" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-83">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-79" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="浏览整个活动，观察并记录SKIP的章节，以及最新未读章节" vertex="1">
+          <mxGeometry height="60" width="120" x="391" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-108" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-82" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.25;entryY=1;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;exitX=0.667;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;" target="R_pkRntVi6j1vKirbSoq-83">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="499.9999999999998" y="860" as="sourcePoint" />
+            <mxPoint x="569.9999999999998" y="895" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-82" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="选择编号最小的skip章节，选择无语音，不要选择连续阅读复选框" vertex="1">
+          <mxGeometry height="70" width="120" x="390" y="780" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-83" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="是否存在skip章节？" vertex="1">
+          <mxGeometry height="70" width="120" x="550" y="780" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-85" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-83" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=1;entryY=0.5;entryDx=0;entryDy=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-82" value="">
+          <mxGeometry height="50" relative="1" width="50" x="-0.0323" as="geometry">
+            <mxPoint x="570" y="880" as="sourcePoint" />
+            <mxPoint x="550" y="900" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-86" connectable="0" parent="R_pkRntVi6j1vKirbSoq-85" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.1597" y="2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-95" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-87" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-90">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-87" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="选择最新未读章节，选择无语音，选择连续阅读复选框" vertex="1">
+          <mxGeometry height="70" width="120" x="551" y="890" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-88" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-83" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-87" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="660" y="890" as="sourcePoint" />
+            <mxPoint x="641" y="860" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-89" connectable="0" parent="R_pkRntVi6j1vKirbSoq-88" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="0.0607" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-98" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-90" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-96">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-90" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="读完后退出，再检查一次是否仍存在skip或叹号未读章节？" vertex="1">
+          <mxGeometry height="70" width="120" x="390" y="890" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-91" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-90" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;entryX=0.25;entryY=1;entryDx=0;entryDy=0;exitX=0.25;exitY=0;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-82" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="400" y="880" as="sourcePoint" />
+            <mxPoint x="450" y="830" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-92" connectable="0" parent="R_pkRntVi6j1vKirbSoq-91" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.3643" y="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-99" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-96" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="R_pkRntVi6j1vKirbSoq-76">
+          <mxGeometry relative="1" x="0.2482" as="geometry">
+            <Array as="points">
+              <mxPoint x="350" y="1010" />
+              <mxPoint x="350" y="615" />
+            </Array>
+            <mxPoint x="409" y="975" as="sourcePoint" />
+            <mxPoint x="350" y="609.9999999999999" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-100" connectable="0" parent="R_pkRntVi6j1vKirbSoq-99" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="-0.2864" y="-2" as="geometry">
+            <mxPoint x="-2" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-102" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-96" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-101">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-96" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="是否读完用户规定个数的活动？" vertex="1">
+          <mxGeometry height="60" width="120" x="390" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-97" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-17" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.408;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-76">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-157" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-101" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-44">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="610" y="1120" />
+              <mxPoint x="490" y="1120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-101" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="退出" vertex="1">
+          <mxGeometry height="60" width="120" x="560" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-112" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-103" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-111">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-103" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="进入选择活动页面，点击右上角沙漏，选择未读/skip，进入位于排在最上面的章节" vertex="1">
+          <mxGeometry height="110" width="120" x="847" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-110" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-27" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.583;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-30" value="">
+          <mxGeometry height="50" relative="1" width="50" x="-0.1429" as="geometry">
+            <Array as="points">
+              <mxPoint x="70" y="700" />
+              <mxPoint x="190" y="700" />
+            </Array>
+            <mxPoint x="110" y="720" as="sourcePoint" />
+            <mxPoint x="160" y="670" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-138" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-111" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-137">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-111" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="浏览整个活动，观察并记录SKIP的章节，以及最新未读章节" vertex="1">
+          <mxGeometry height="60" width="120" x="847" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-116" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-113" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-115">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-117" connectable="0" parent="R_pkRntVi6j1vKirbSoq-116" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.2343" y="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-121" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-113" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-120">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-122" connectable="0" parent="R_pkRntVi6j1vKirbSoq-121" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="0.6305" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-113" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="是否存在skip章节？" vertex="1">
+          <mxGeometry height="70" width="120" x="847" y="889" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-132" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-115" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-129">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-115" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="选择编号最小的skip章节，选择无语音，不要选择连续阅读复选框" vertex="1">
+          <mxGeometry height="70" width="120" x="847" y="999" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-150" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-118" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-46">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-151" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-118" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-47">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-118" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="输出本次读取的活动数章节数，判断当前位置" vertex="1">
+          <mxGeometry height="60" width="120" x="430" y="1340" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-131" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-120" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-129">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-120" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="选择最新未读章节，选择无语音，不要选择连续阅读复选框" vertex="1">
+          <mxGeometry height="70" width="120" x="1007" y="999" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-143" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-126" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-103">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-144" connectable="0" parent="R_pkRntVi6j1vKirbSoq-143" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="-0.641" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-126" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="是否读完规定个数的章节？" vertex="1">
+          <mxGeometry height="60" width="120" x="847" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-146" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-129" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.75;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-145">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-147" connectable="0" parent="R_pkRntVi6j1vKirbSoq-146" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.5626" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-129" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="记录读完章节数量，是否读完规定个数的章节？" vertex="1">
+          <mxGeometry height="60" width="120" x="927" y="1099" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-135" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-129" style="endArrow=classic;html=1;rounded=1;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startSize=8;endSize=7;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="R_pkRntVi6j1vKirbSoq-113" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points">
+              <mxPoint x="987" y="1169" />
+              <mxPoint x="827" y="1169" />
+              <mxPoint x="827" y="924" />
+            </Array>
+            <mxPoint x="987" y="1219" as="sourcePoint" />
+            <mxPoint x="1037" y="1169" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-136" connectable="0" parent="R_pkRntVi6j1vKirbSoq-135" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="-0.4951" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-139" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-137" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-113">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-140" connectable="0" parent="R_pkRntVi6j1vKirbSoq-139" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="否" vertex="1">
+          <mxGeometry relative="1" x="-0.3081" y="-2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-141" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-137" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-126">
+          <mxGeometry relative="1" x="-0.3239" as="geometry">
+            <Array as="points">
+              <mxPoint x="987" y="815" />
+              <mxPoint x="987" y="499.86" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-142" connectable="0" parent="R_pkRntVi6j1vKirbSoq-141" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="是" vertex="1">
+          <mxGeometry relative="1" x="-0.2338" y="-2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-137" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="本活动是否读完？" vertex="1">
+          <mxGeometry height="60" width="120" x="847" y="785" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-158" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-145" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-44">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-145" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#9DB8F2;strokeWidth=1;fontSize=13;fontColor=#1B1F24;fillColor=#EEF4FF;" value="退出" vertex="1">
+          <mxGeometry height="60" width="120" x="927" y="1270" as="geometry" />
+        </mxCell>
+        <mxCell id="R_pkRntVi6j1vKirbSoq-149" edge="1" parent="1" source="R_pkRntVi6j1vKirbSoq-118" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.436;entryY=0.019;entryDx=0;entryDy=0;entryPerimeter=0;strokeColor=#8A94A6;strokeWidth=1.25;fontSize=11;fontColor=#5A626E;defaultLabelBackgroundColor=page;labelPadding=0 4;startSize=8;endArrow=blockThin;endFill=1;endSize=7;" target="R_pkRntVi6j1vKirbSoq-45">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

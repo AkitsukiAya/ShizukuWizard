@@ -1,0 +1,2528 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShizukuWizard · 完整向导与主界面原型（Material You）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* =====================================================================
+       Material Design 3 (Material You) · Seed #39C5BB · Sarasa Gothic
+       ===================================================================== */
+    :root,
+    [data-theme="light"] {
+      --md-primary: #006A65;
+      --md-on-primary: #FFFFFF;
+      --md-primary-container: #74F8EE;
+      --md-on-primary-container: #00201E;
+
+      --md-secondary: #4A6360;
+      --md-on-secondary: #FFFFFF;
+      --md-secondary-container: #CCE8E4;
+      --md-on-secondary-container: #05201D;
+
+      --md-error: #BA1A1A;
+      --md-on-error: #FFFFFF;
+      --md-error-container: #FFDAD6;
+      --md-on-error-container: #410002;
+
+      --md-ok: #15803D;
+      --md-ok-bg: #DCFCE7;
+      --md-warn: #B45309;
+      --md-warn-bg: #FEF3C7;
+
+      --md-surface: #F4FBF9;
+      --md-surface-container-lowest: #FFFFFF;
+      --md-surface-container-low: #EEF5F3;
+      --md-surface-container: #E9EFED;
+      --md-surface-container-high: #E3EAE8;
+      --md-surface-container-highest: #DDE4E2;
+
+      --md-on-surface: #161D1C;
+      --md-on-surface-variant: #3F4947;
+      --md-outline: #6F7977;
+      --md-outline-variant: #BEC9C6;
+
+      --md-shadow: 0 1px 3px rgba(0, 32, 30, 0.08), 0 4px 14px rgba(0, 32, 30, 0.05);
+      --md-shadow-elevated: 0 8px 28px rgba(0, 32, 30, 0.14);
+
+      --font-sans: "Sarasa UI SC", "Sarasa Gothic SC", "更纱黑体 UI SC", "更纱黑体 SC",
+        "Sarasa UI J", "Sarasa Gothic J", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+      --font-mono: "Sarasa Mono SC", "Sarasa Term SC", "更纱黑体 Mono SC", Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --md-primary: #53DBD1;
+      --md-on-primary: #003734;
+      --md-primary-container: #00504B;
+      --md-on-primary-container: #74F8EE;
+
+      --md-secondary: #B1CCC8;
+      --md-on-secondary: #1C3532;
+      --md-secondary-container: #324B48;
+      --md-on-secondary-container: #CCE8E4;
+
+      --md-error: #FFB4AB;
+      --md-on-error: #690005;
+      --md-error-container: #93000A;
+      --md-on-error-container: #FFDAD6;
+
+      --md-ok: #86EFAC;
+      --md-ok-bg: #14532D;
+      --md-warn: #FCD34D;
+      --md-warn-bg: #78350F;
+
+      --md-surface: #0E1514;
+      --md-surface-container-lowest: #090F0F;
+      --md-surface-container-low: #161D1C;
+      --md-surface-container: #1A2120;
+      --md-surface-container-high: #252B2A;
+      --md-surface-container-highest: #2F3635;
+
+      --md-on-surface: #DDE4E2;
+      --md-on-surface-variant: #BEC9C6;
+      --md-outline: #899391;
+      --md-outline-variant: #3F4947;
+
+      --md-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+      --md-shadow-elevated: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      background: #DCE5E3;
+      color: var(--md-on-surface);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    [data-theme="dark"] body { background: #060A0A; }
+
+    /* External Prototype Control Strip (outside app window, only for design preview) */
+    .proto-toolbar {
+      width: min(1080px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      padding: 0 4px;
+    }
+
+    /* Desktop App Window Frame (1080x700 windowed preview; fills 100% inside real desktop shell) */
+    .desktop-window {
+      width: min(1080px, 100%);
+      height: min(650px, calc(100vh - 56px));
+      background: var(--md-surface);
+      border-radius: 20px;
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: 0 18px 50px rgba(0, 24, 22, 0.22);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 1120px) {
+      body { padding: 0; gap: 0; }
+      .proto-toolbar { display: none; }
+      .desktop-window { width: 100vw; height: 100vh; border-radius: 0; border: none; box-shadow: none; }
+    }
+
+    button, input, select, textarea { font-family: inherit; }
+    .ms-icon {
+      font-family: "Material Symbols Rounded";
+      font-weight: normal;
+      font-style: normal;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      user-select: none;
+      font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24;
+      flex-shrink: 0;
+    }
+    .ms-icon.filled { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+
+    /* ==================== WIZARD SHELL (Steps 1-3) ==================== */
+    .wizard-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 12% 10%, rgba(57, 197, 187, 0.14), transparent 42%),
+                  radial-gradient(circle at 88% 85%, rgba(0, 106, 101, 0.10), transparent 45%),
+                  var(--md-surface);
+    }
+
+    .wizard-shell.hidden { display: none; }
+
+    .wizard-topbar {
+      height: 64px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .wizard-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #39C5BB 0%, #006A65 100%);
+      display: grid;
+      place-items: center;
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(57, 197, 187, 0.35);
+      flex-shrink: 0;
+    }
+
+    .stepper-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--md-surface-container);
+      color: var(--md-on-surface-variant);
+      border: 1px solid transparent;
+    }
+
+    .step-pill.active {
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      border-color: var(--md-primary);
+    }
+
+    .step-pill.done {
+      background: var(--md-ok-bg);
+      color: var(--md-ok);
+    }
+
+    .wizard-body {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 24px 36px;
+    }
+
+    .wizard-card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: 28px;
+      padding: 30px 34px;
+      box-shadow: var(--md-shadow-elevated);
+      animation: fadeUp 0.25s ease;
+    }
+
+    .wizard-step { display: none; }
+    .wizard-step.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .welcome-hero {
+      text-align: center;
+      padding: 12px 0 8px;
+    }
+
+    .welcome-logo {
+      width: 76px;
+      height: 76px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, #39C5BB 0%, #006A65 100%);
+      display: grid;
+      place-items: center;
+      color: #FFFFFF;
+      margin: 0 auto 20px;
+      box-shadow: 0 10px 26px rgba(57, 197, 187, 0.36);
+    }
+
+    .welcome-hero h1 { font-size: 30px; font-weight: 700; margin-bottom: 10px; }
+    .welcome-hero p { font-size: 15px; color: var(--md-on-surface-variant); line-height: 1.65; max-width: 540px; margin: 0 auto 26px; }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 30px;
+      text-align: left;
+    }
+
+    .feature-box {
+      background: var(--md-surface-container-low);
+      border-radius: 20px;
+      padding: 16px;
+      border: 1px solid var(--md-outline-variant);
+    }
+
+    .feature-box h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: var(--md-primary); }
+    .feature-box p { font-size: 12.5px; color: var(--md-on-surface-variant); line-height: 1.5; margin: 0; }
+
+    .wizard-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--md-outline-variant);
+    }
+
+    /* ---------- Env Check List ---------- */
+    .check-list { display: flex; flex-direction: column; gap: 12px; margin: 20px 0; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 15px 18px;
+      border-radius: 20px;
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+    }
+
+    .check-row h4 { font-size: 14.5px; font-weight: 700; }
+    .check-row p { font-size: 12.5px; color: var(--md-on-surface-variant); margin-top: 2px; }
+
+    .status-tag {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .status-tag.ok { background: var(--md-ok-bg); color: var(--md-ok); }
+    .status-tag.warn { background: var(--md-warn-bg); color: var(--md-warn); }
+    .status-tag.wait { background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
+
+    /* ---------- Device Picker Cards in Wizard ---------- */
+    .dev-pick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    .dev-pick-card {
+      border: 2px solid var(--md-outline-variant);
+      background: var(--md-surface-container-low);
+      border-radius: 22px;
+      padding: 16px 18px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .dev-pick-card:hover { background: var(--md-surface-container-high); }
+
+    .dev-pick-card.selected {
+      border-color: var(--md-primary);
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+    }
+
+    .dev-pick-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .dev-pick-head h4 { font-size: 15px; font-weight: 700; }
+
+    .dev-pick-meta {
+      font-size: 12px;
+      opacity: 0.85;
+      line-height: 1.55;
+    }
+
+    /* ==================== MAIN APP SHELL (Step 4) ==================== */
+    .app-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .app-shell.hidden { display: none; }
+
+    .nav-drawer {
+      width: 188px;
+      min-width: 188px;
+      background: var(--md-surface-container-low);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid var(--md-outline-variant);
+    }
+
+    .brand { display: flex; align-items: center; gap: 9px; padding: 4px 6px 14px; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 11px; }
+    .brand-text h1 { font-size: 14.5px; font-weight: 700; line-height: 1.2; }
+    .brand-text span { font-size: 11px; color: var(--md-on-surface-variant); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--md-on-surface-variant);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+      text-align: left;
+      width: 100%;
+    }
+
+    .nav-item:hover { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+    .nav-item.active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+
+    .nav-item .badge {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      font-weight: 700;
+    }
+
+    .nav-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--md-surface-container);
+      font-size: 12px;
+      color: var(--md-on-surface-variant);
+    }
+
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #16A34A; flex-shrink: 0; }
+    .dot.running { background: #39C5BB; box-shadow: 0 0 0 4px rgba(57, 197, 187, 0.28); animation: pulse 1.6s infinite; }
+    .dot.error { background: var(--md-error); box-shadow: 0 0 0 4px rgba(186, 26, 26, 0.22); }
+
+    /* ---------- M3 Error Alert Banner ---------- */
+    .error-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      border-radius: 16px;
+      background: var(--md-error-container);
+      color: var(--md-on-error-container);
+      border: 1.5px solid var(--md-error);
+      flex-shrink: 0;
+      animation: fadeUp 0.2s ease;
+    }
+
+    .error-banner.show { display: flex; }
+
+    .error-banner-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .error-banner-left .ms-icon {
+      font-size: 24px;
+      color: var(--md-error);
+      margin-top: 2px;
+    }
+
+    .error-banner h4 { font-size: 14.5px; font-weight: 700; margin-bottom: 3px; }
+    .error-banner p { font-size: 12.5px; opacity: 0.9; line-height: 1.5; }
+    .error-banner-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .btn-err-filled {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: var(--md-error);
+      color: var(--md-on-error);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-err-tonal {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--md-error);
+      background: transparent;
+      color: var(--md-on-error-container);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.72; }
+    }
+
+    .main-area { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+
+    /* Floating Material 3 Notification Stack (never pushes or scrolls dashboard) */
+    .alert-stack {
+      position: absolute;
+      top: 60px;
+      right: 18px;
+      width: 430px;
+      max-width: calc(100% - 36px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .alert-stack > .warn-banner,
+    .alert-stack > .error-banner {
+      pointer-events: auto;
+      margin-bottom: 0;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+    }
+
+    .topbar {
+      height: 52px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--md-outline-variant);
+      background: var(--md-surface);
+      flex-shrink: 0;
+    }
+
+    .topbar-left h2 { font-size: 15.5px; font-weight: 700; }
+    .topbar-left p { font-size: 11px; color: var(--md-on-surface-variant); margin-top: 1px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 16px; }
+
+    /* Compact quick-toggles row inside Goal Card (keeps card balanced & super handy before starting) */
+    .quick-switches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .quick-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 13px;
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--md-on-surface);
+    }
+
+    .quick-toggle .qt-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .quick-toggle .ms-icon { font-size: 16px; color: var(--md-primary); }
+
+    .switch-sm { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+    .switch-sm input { opacity: 0; width: 0; height: 0; }
+    .switch-sm .slider { border-width: 1.5px; }
+    .switch-sm .slider::before { width: 12px; height: 12px; left: 4px; top: 3.5px; }
+    .switch-sm input:checked + .slider::before { width: 16px; height: 16px; left: 17px; top: 1.5px; }
+    .page { display: none; width: 100%; }
+    .page.active { display: block; animation: fadeUp 0.2s ease; }
+    #page-home.active { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+    /* ---------- Shared Components ---------- */
+    .grid-2 { display: grid; grid-template-columns: 1.12fr 1fr; gap: 14px; align-items: stretch; flex: 1; min-height: 0; }
+    .grid-2 > .card { margin-bottom: 0; display: flex; flex-direction: column; min-height: 0; }
+    .grid-equal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+    .card {
+      background: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: 20px;
+      padding: 14px 16px;
+      box-shadow: var(--md-shadow);
+      margin-bottom: 12px;
+    }
+
+    .card-tonal { background: var(--md-surface-container); border-color: transparent; box-shadow: none; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; }
+    .card-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .card-subtitle { font-size: 11.5px; color: var(--md-on-surface-variant); margin-top: 2px; }
+
+    .icon-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--md-outline-variant);
+      background: var(--md-surface-container-low);
+      color: var(--md-on-surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover { background: var(--md-surface-container-high); }
+
+    .btn-primary {
+      height: 48px;
+      padding: 0 26px;
+      border-radius: 999px;
+      border: none;
+      background: var(--md-primary);
+      color: var(--md-on-primary);
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 106, 101, 0.28);
+      transition: filter 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    .btn-full { width: 100%; height: 52px; font-size: 15px; }
+    .btn-danger { background: var(--md-error); color: var(--md-on-error); box-shadow: 0 4px 14px rgba(186, 26, 26, 0.25); }
+
+    .btn-tonal {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-tonal:hover { filter: brightness(0.96); }
+
+    .btn-text {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--md-primary);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-text:hover { background: var(--md-surface-container-high); }
+
+    /* ---------- Top Row: Separated Device Card (Left) + Large Phone Preview (Right) ---------- */
+    .home-top-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .device-hero {
+      background: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: 22px;
+      padding: 13px 16px;
+      box-shadow: var(--md-shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .device-hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .device-hero-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+
+    .device-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: var(--md-primary);
+      color: var(--md-on-primary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .device-meta h3 { font-size: 16px; font-weight: 700; color: var(--md-on-surface); line-height: 1.2; }
+
+    .device-name-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .device-serial-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--md-on-surface-variant);
+      opacity: 0.78;
+    }
+
+    .temp-big.hot { color: var(--md-warn); }
+
+    .warn-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      border-radius: 16px;
+      background: var(--md-warn-bg);
+      color: var(--md-warn);
+      border: 1.5px solid var(--md-warn);
+      flex-shrink: 0;
+      animation: fadeUp 0.2s ease;
+    }
+    .warn-banner.show { display: flex; }
+    .warn-banner h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; }
+    .warn-banner p { font-size: 12px; opacity: 0.92; }
+
+    .btn-warn-tonal {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--md-warn);
+      background: transparent;
+      color: var(--md-warn);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-warn-tonal:hover { background: rgba(154, 71, 0, 0.1); }
+
+    .device-conn-sub {
+      font-size: 11.5px;
+      color: var(--md-on-surface-variant);
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .policy-strip {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+      overflow: hidden;
+    }
+
+    .policy-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--md-on-surface-variant);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--md-surface-container-lowest);
+      white-space: nowrap;
+    }
+
+    .policy-item .ms-icon { font-size: 14px; color: var(--md-primary); }
+
+    .device-telemetry {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .telemetry-tile {
+      background: var(--md-surface-container-low);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .m3-ring-wrap {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .m3-ring-wrap svg.ring-svg {
+      width: 46px;
+      height: 46px;
+      transform: rotate(-90deg);
+      display: block;
+    }
+
+    .m3-ring-track { fill: none; stroke: var(--md-surface-container-highest); stroke-width: 5.5; }
+    .m3-ring-fill { fill: none; stroke: var(--md-primary); stroke-width: 5.5; stroke-linecap: round; transition: stroke-dashoffset 0.45s cubic-bezier(0.2, 0, 0, 1); }
+
+    .m3-ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--md-on-surface);
+      pointer-events: none;
+    }
+
+    .charge-line {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--md-on-surface);
+      white-space: nowrap;
+    }
+
+    .bolt-ms { font-size: 15px; color: #F59E0B; }
+
+    .temp-big {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: var(--md-primary);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .telemetry-label { font-size: 11px; color: var(--md-on-surface-variant); margin-top: 2px; white-space: nowrap; }
+
+    /* ---------- Standalone Real-Ratio Black-Bezel Device Frame ---------- */
+    .phone-preview-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .phone-frame {
+      position: relative;
+      height: 100%;
+      max-height: 174px;
+      max-width: 100%;
+      aspect-ratio: 2388 / 1080;
+      border-radius: 22px;
+      border: 7px solid #15181A;
+      padding: 0;
+      background: #0B0D0E;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+                  0 0 0 1.5px rgba(21, 24, 26, 0.28),
+                  0 8px 22px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: aspect-ratio 0.25s ease;
+    }
+
+    .phone-frame-canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 0;
+      display: block;
+      transition: filter 0.25s ease, transform 0.25s ease;
+    }
+
+    .phone-frame.is-unknown .phone-frame-canvas {
+      filter: blur(12px) brightness(0.75);
+      transform: scale(1.08);
+    }
+
+    .phone-frame-badge {
+      position: absolute;
+      left: 10px;
+      top: 8px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(16, 23, 22, 0.72);
+      color: #E6FAF8;
+      backdrop-filter: blur(6px);
+      z-index: 2;
+    }
+
+    .phone-frame-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      text-align: center;
+      background: rgba(14, 21, 20, 0.28);
+      z-index: 3;
+    }
+
+    .phone-frame.is-unknown .phone-frame-overlay { display: flex; }
+
+    .phone-frame-overlay span {
+      background: transparent;
+      color: #FFFFFF;
+      padding: 4px 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.5;
+      text-shadow:
+        0 0 6px rgba(0, 0, 0, 0.95),
+        0 0 12px rgba(0, 0, 0, 0.9),
+        0 1px 3px rgba(0, 0, 0, 1),
+        1px 0 3px rgba(0, 0, 0, 1),
+        -1px 0 3px rgba(0, 0, 0, 1),
+        0 -1px 3px rgba(0, 0, 0, 1);
+    }
+
+    .preview-demo-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--md-on-surface-variant);
+    }
+
+    .preview-demo-bar button {
+      border: 1px solid var(--md-outline-variant);
+      background: var(--md-surface-container-lowest);
+      color: var(--md-on-surface-variant);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .preview-demo-bar button.active {
+      background: var(--md-primary);
+      color: var(--md-on-primary);
+      border-color: var(--md-primary);
+    }
+
+    .device-avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      background: var(--md-primary);
+      color: var(--md-on-primary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .device-meta h3 { font-size: 19px; font-weight: 700; color: var(--md-on-surface); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--md-surface-container-lowest);
+      color: var(--md-on-surface);
+      border: 1px solid var(--md-outline-variant);
+    }
+
+    .goal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(64px, 1fr) minmax(74px, 1fr); gap: 10px; flex: 1; margin-bottom: 12px; }
+
+    .goal-option {
+      border: 1.5px solid var(--md-outline-variant);
+      background: var(--md-surface-container-low);
+      border-radius: 16px;
+      padding: 11px 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.16s ease;
+      color: var(--md-on-surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .goal-option .goal-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .goal-option .ms-icon { font-size: 18px; color: var(--md-primary); }
+
+    .goal-option.selected {
+      background: var(--md-primary-container);
+      border-color: var(--md-primary);
+      color: var(--md-on-primary-container);
+    }
+
+    .goal-option.span-2 { grid-column: span 2; }
+
+    .goal-option strong { display: block; font-size: 13.5px; }
+    .goal-option span.goal-desc { font-size: 11.5px; opacity: 0.85; line-height: 1.4; display: block; }
+
+    .btn-full { width: 100%; height: 44px; font-size: 14px; margin-top: auto; flex-shrink: 0; }
+
+    .progress-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+    .progress-stat.cols-1 { grid-template-columns: 1fr; }
+    .progress-stat.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .stat-box { background: var(--md-surface-container); border-radius: 14px; padding: 9px 10px; text-align: center; }
+    .stat-box .num { font-size: 19px; font-weight: 800; color: var(--md-primary); }
+    .stat-box .lbl { font-size: 11px; color: var(--md-on-surface-variant); margin-top: 1px; }
+
+    .feed-list { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; }
+    .feed-item { font-size: 12px; padding: 7px 10px; border-radius: 11px; background: var(--md-surface-container-low); display: flex; gap: 8px; line-height: 1.4; }
+
+    .count-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--md-surface-container);
+      margin-bottom: 18px;
+    }
+
+    .stepper { display: inline-flex; align-items: center; gap: 10px; }
+    .stepper button {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .stepper span { min-width: 32px; text-align: center; font-weight: 700; font-size: 16px; }
+
+    .progress-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    .progress-stat.cols-1 { grid-template-columns: 1fr; }
+    .progress-stat.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .stat-box { background: var(--md-surface-container); border-radius: 16px; padding: 12px 14px; text-align: center; }
+    .stat-box .num { font-size: 22px; font-weight: 800; color: var(--md-primary); }
+    .stat-box .lbl { font-size: 11.5px; color: var(--md-on-surface-variant); margin-top: 2px; }
+
+    /* ---------- Goodbye / Session Summary Shell ---------- */
+    .goodbye-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 18% 15%, rgba(57, 197, 187, 0.14), transparent 44%),
+                  radial-gradient(circle at 85% 85%, rgba(0, 106, 101, 0.10), transparent 45%),
+                  var(--md-surface);
+    }
+
+    .goodbye-shell.hidden { display: none; }
+
+    .goodbye-check-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 18px 0 24px;
+    }
+
+    .goodbye-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--md-ok-bg);
+      color: var(--md-ok);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .goodbye-pill .ms-icon { font-size: 16px; }
+
+    .progress-bar-track { height: 8px; border-radius: 999px; background: var(--md-surface-container-highest); overflow: hidden; margin: 10px 0 14px; }
+    .progress-bar-fill { height: 100%; width: 62%; border-radius: 999px; background: linear-gradient(90deg, #39C5BB, var(--md-primary)); }
+
+    .feed-list { display: flex; flex-direction: column; gap: 8px; max-height: 210px; overflow-y: auto; }
+    .feed-item { font-size: 13px; padding: 10px 12px; border-radius: 14px; background: var(--md-surface-container-low); display: flex; gap: 10px; line-height: 1.45; }
+    .feed-time { font-family: var(--font-mono); font-size: 12px; color: var(--md-primary); font-weight: 700; flex-shrink: 0; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--md-outline-variant);
+    }
+    .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .setting-row h4 { font-size: 14px; font-weight: 600; }
+    .setting-row p { font-size: 12px; color: var(--md-on-surface-variant); margin-top: 2px; }
+
+    .switch { position: relative; width: 52px; height: 32px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: var(--md-surface-container-highest);
+      border: 2px solid var(--md-outline);
+      cursor: pointer; transition: 0.2s ease;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 16px; height: 16px; left: 6px; top: 6px;
+      border-radius: 50%; background: var(--md-outline); transition: 0.2s ease;
+    }
+    .switch input:checked + .slider { background: var(--md-primary); border-color: var(--md-primary); }
+    .switch input:checked + .slider::before { width: 22px; height: 22px; left: 24px; top: 3px; background: var(--md-on-primary); }
+
+    .text-input {
+      width: 100%; height: 44px; padding: 0 14px; border-radius: 14px;
+      border: 1.5px solid var(--md-outline-variant);
+      background: var(--md-surface-container-low); color: var(--md-on-surface);
+      font-size: 14px; outline: none;
+    }
+    .text-input:focus { border-color: var(--md-primary); }
+
+    .log-terminal {
+      background: #101716; color: #D2ECE8; font-family: var(--font-mono);
+      font-size: 12.5px; line-height: 1.65; border-radius: 20px; padding: 18px;
+      height: 430px; overflow-y: auto; white-space: pre-wrap;
+    }
+
+    .seg-tabs { display: inline-flex; background: var(--md-surface-container); border-radius: 999px; padding: 4px; gap: 4px; }
+    .seg-tabs button { border: none; background: transparent; color: var(--md-on-surface-variant); padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .seg-tabs button.active { background: var(--md-primary); color: var(--md-on-primary); }
+
+    /* ---------- Sidebar Bottom Safe Exit Button (Idle Only, zero wasted footer row) ---------- */
+    .safe-exit-fab {
+      width: 100%;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--md-error);
+      background: var(--md-error-container);
+      color: var(--md-on-error-container);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: opacity 0.18s ease, transform 0.18s ease, filter 0.15s ease;
+    }
+
+    .safe-exit-fab:hover { filter: brightness(0.95); }
+    .safe-exit-fab.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+
+    /* ---------- Modal Dialog (M3) ---------- */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 15, 15, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open { display: flex; animation: fadeUp 0.18s ease; }
+
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      background: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: 28px;
+      padding: 26px 28px;
+      box-shadow: var(--md-shadow-elevated);
+    }
+
+    .modal h3 { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+    .modal-desc { font-size: 13px; color: var(--md-on-surface-variant); margin-bottom: 18px; line-height: 1.55; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+    .alert-box {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--md-warn-bg);
+      color: var(--md-warn);
+      font-size: 13px;
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+
+    .alert-box.ok { background: var(--md-ok-bg); color: var(--md-ok); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) translateY(10px);
+      background: var(--md-on-surface);
+      color: var(--md-surface);
+      padding: 11px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--md-shadow-elevated);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 99;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <!-- Prototype-only external demo bar (not part of the real desktop app window) -->
+  <div class="proto-toolbar">
+    <span>ShizukuWizard 桌面窗口预览（1080 × 650）</span>
+    <div class="preview-demo-bar">
+      <span>原型状态演示：</span>
+      <button class="active" onclick="setPreviewDemo('landscape', this)">已知横屏</button>
+      <button onclick="setPreviewDemo('unknown', this)">未识别 / 竖屏模糊</button>
+      <button onclick="simulateHighTemp()" style="color:var(--md-warn);border-color:var(--md-warn);">模拟高温告警</button>
+      <button onclick="simulateErrorState()" style="color:var(--md-error);border-color:var(--md-error);">模拟报错</button>
+    </div>
+  </div>
+
+  <div class="desktop-window">
+  <!-- ===================================================================
+       PART A: 3-STEP STARTUP WIZARD (Welcome -> Env Setup -> Device Setup)
+       =================================================================== -->
+  <div class="wizard-shell" id="wizardShell">
+    <header class="wizard-topbar">
+      <div class="wizard-brand">
+        <div class="brand-icon">
+          <span class="ms-icon filled" style="font-size:22px;">water_drop</span>
+        </div>
+        <span>ShizukuWizard</span>
+      </div>
+
+      <div class="stepper-pills">
+        <span class="step-pill active" id="pill-1">1. 欢迎</span>
+        <span class="step-pill" id="pill-2">2. 环境检测与补全</span>
+        <span class="step-pill" id="pill-3">3. 选择 / 注册设备</span>
+      </div>
+
+      <button class="icon-btn" onclick="toggleTheme()">
+        <span class="ms-icon" style="font-size:18px;">dark_mode</span>
+        <span class="theme-lbl">切换深色</span>
+      </button>
+    </header>
+
+    <div class="wizard-body">
+      <div class="wizard-card">
+        <!-- STEP 1: WELCOME -->
+        <section class="wizard-step active" id="wstep-1">
+          <div class="welcome-hero">
+            <div class="welcome-logo">
+              <span class="ms-icon filled" style="font-size:40px;">water_drop</span>
+            </div>
+            <h1>欢迎使用 ShizukuWizard</h1>
+            <p style="margin-bottom:28px;">
+              面向安卓端日服《世界计划》（PJSK）活动剧情的开源自动阅读向导。
+            </p>
+            <button class="btn-primary" style="min-width:240px;" onclick="goWizardStep(2)">
+              下一步：检测并补全环境 →
+            </button>
+          </div>
+        </section>
+
+        <!-- STEP 2: ENV CHECK & AUTO-PROVISION -->
+        <section class="wizard-step" id="wstep-2">
+          <h2 style="font-size:22px;margin-bottom:6px;" id="envStepTitle">正在检测运行环境</h2>
+          <p style="font-size:13.5px;color:var(--md-on-surface-variant);">
+            本项目依赖如下程序运行
+          </p>
+
+          <div class="check-list">
+            <div class="check-row">
+              <div>
+                <h4>Python 运行时与核心依赖</h4>
+                <p>Python 3.14 / MaaFramework / Pillow</p>
+              </div>
+              <span class="status-tag ok" id="envPyTag">已就绪</span>
+            </div>
+            <div class="check-row">
+              <div>
+                <h4>Android Platform-Tools（ADB）</h4>
+                <p id="envAdbDesc">Google</p>
+              </div>
+              <span class="status-tag wait" id="envAdbTag">检测中…</span>
+            </div>
+            <div class="check-row">
+              <div>
+                <h4>OCR 模型</h4>
+                <p id="envOcrDesc">PP-OCRv6 small</p>
+              </div>
+              <span class="status-tag wait" id="envOcrTag">检测中…</span>
+            </div>
+          </div>
+
+          <div id="envRepairBox" style="display:none;margin-top:10px;">
+            <div class="alert-box" id="envRepairAlert">
+              部分依赖缺失，点击下方按钮自动补全。
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-tonal" onclick="runAutoRepair(false)">补全依赖</button>
+              <button class="btn-text" onclick="runAutoRepair(true)">（演示：模拟下载失败）</button>
+            </div>
+          </div>
+
+          <div class="wizard-actions">
+            <div style="display:flex;gap:8px;">
+              <button class="btn-text" onclick="goWizardStep(1)">← 上一步</button>
+              <button class="btn-text" onclick="simulateMissingEnv()">（演示：模拟工具缺失）</button>
+            </div>
+            <button class="btn-primary" id="envNextBtn" disabled onclick="goWizardStep(3)">
+              下一步：选择或注册设备 →
+            </button>
+          </div>
+        </section>
+
+        <!-- STEP 3: DEVICE SELECTION / EDIT / REGISTER -->
+        <section class="wizard-step" id="wstep-3">
+          <div class="card-header" style="margin-bottom:6px;">
+            <div>
+              <h2 style="font-size:22px;">选择或注册设备</h2>
+              <p style="font-size:13px;color:var(--md-on-surface-variant);margin-top:4px;">
+                进入主界面后，程序会锁定息屏时间为 30 分钟，退出时自动恢复。
+              </p>
+            </div>
+            <button class="btn-tonal" onclick="openRegisterModal()">+ 注册新设备</button>
+          </div>
+
+          <div class="dev-pick-grid" id="wizardDeviceGrid"></div>
+
+          <div class="wizard-actions">
+            <button class="btn-text" onclick="goWizardStep(2)">← 返回环境检测</button>
+            <button class="btn-primary" id="enterAppBtn" onclick="enterMainApp()">
+              进入主界面 →
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       PART B: MAIN DASHBOARD SHELL (Step 4)
+       =================================================================== -->
+  <div class="app-shell hidden" id="appShell">
+    <aside class="nav-drawer">
+      <div>
+        <div class="brand">
+          <div class="brand-icon">
+            <span class="ms-icon filled" style="font-size:22px;">water_drop</span>
+          </div>
+          <div class="brand-text">
+            <h1>ShizukuWizard</h1>
+            <span>自动阅读向导</span>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item active" data-page="home">
+            <span class="ms-icon">home</span>
+            控制台
+          </button>
+          <button class="nav-item" data-page="devices">
+            <span class="ms-icon">smartphone</span>
+            设备管理
+            <span class="badge" id="navDevBadge">2</span>
+          </button>
+          <button class="nav-item" data-page="logs">
+            <span class="ms-icon">terminal</span>
+            实时运行日志
+          </button>
+          <button class="nav-item" data-page="settings">
+            <span class="ms-icon">settings</span>
+            系统偏好设置
+          </button>
+        </nav>
+      </div>
+
+      <div class="nav-footer">
+        <button class="safe-exit-fab" id="safeExitFab" onclick="openSafeExitModal()">
+          <span class="ms-icon" style="font-size:17px;">logout</span>
+          安全退出
+        </button>
+        <div class="status-pill" style="border-top:none;">
+          <span class="dot" id="sidebarDot"></span>
+          <span id="sidebarStatusText">空闲就绪</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="pageTitle">控制台</h2>
+          <p id="pageDesc">支持多种运行方式，任务进行中将详细列出各项数据</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" onclick="backToWizard()">返回引导向导</button>
+          <button class="icon-btn" onclick="toggleTheme()">
+            <span class="ms-icon" style="font-size:16px;">dark_mode</span>
+            <span class="theme-lbl">切换深色</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating Alert Stack: overlays top-right without shifting or scrolling layout -->
+      <div class="alert-stack" id="alertStack">
+        <!-- High Temperature Warning Banner (Warns & sends Bark, never stops task) -->
+        <div class="warn-banner" id="homeTempBanner">
+          <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;">
+            <span class="ms-icon filled" style="font-size:20px;margin-top:1px;flex-shrink:0;">thermostat</span>
+            <div style="min-width:0;">
+              <h4>电池温度过高（43.2°C），请注意设备散热</h4>
+              <p id="tempBannerDesc">已通过 Bark 发送高温提醒，当前任务将继续运行不会中断。</p>
+            </div>
+          </div>
+          <button class="btn-warn-tonal" onclick="dismissTempBanner()">知道了</button>
+        </div>
+
+        <!-- Error Alert Banner (Hidden unless an error occurs) -->
+        <div class="error-banner" id="homeErrorBanner">
+          <div class="error-banner-left" style="min-width:0;">
+            <span class="ms-icon filled" style="font-size:20px;flex-shrink:0;">error</span>
+            <div style="min-width:0;">
+              <h4 id="errBannerTitle" style="font-size:13.5px;">任务出错：选择无语音后 60 秒内未进入剧情画面</h4>
+              <p id="errBannerDesc" style="font-size:12px;">已自动恢复屏幕亮度 / 已通过 Bark 发送高优先级提醒</p>
+            </div>
+          </div>
+          <div class="error-banner-actions" style="width:100%;justify-content:flex-end;">
+            <button class="btn-err-tonal" style="height:30px;padding:0 12px;font-size:12px;" onclick="switchPage('logs')">查看日志</button>
+            <button class="btn-err-tonal" style="height:30px;padding:0 12px;font-size:12px;" onclick="dismissErrorBanner()">关闭提示</button>
+          </div>
+        </div>
+      </div>
+
+      <main class="content">
+        <!-- PAGE 1: HOME -->
+        <section class="page active" id="page-home">
+
+          <div class="home-top-row">
+            <!-- Left Standalone Device Info Card -->
+            <div class="device-hero">
+              <div class="device-hero-top">
+                <div class="device-hero-left">
+                  <div class="device-avatar">
+                    <span class="ms-icon" style="font-size:22px;">smartphone</span>
+                  </div>
+                  <div class="device-meta" style="min-width:0;">
+                    <div class="device-name-row">
+                      <h3 id="heroDeviceName">iQOO Z8</h3>
+                      <span class="device-serial-tag" id="heroDeviceSerial">SN: V2314A001</span>
+                    </div>
+                    <div class="device-conn-sub" id="heroConnSub">无线连接 · 192.168.1.100:38195</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Middle Compact Policy Strip (Only brightness & post-finish sleep) -->
+              <div class="policy-strip">
+                <span class="policy-item" id="heroDimPolicy"><span class="ms-icon">brightness_low</span>最低亮度：开</span>
+                <span class="policy-item" id="heroSleepPolicy"><span class="ms-icon">bedtime</span>结束后息屏：开</span>
+              </div>
+
+              <div class="device-telemetry">
+                <!-- M3 Circular Battery Progress + Material Symbols Bolt -->
+                <div class="telemetry-tile">
+                  <div class="m3-ring-wrap" aria-label="电池电量">
+                    <svg class="ring-svg" viewBox="0 0 64 64">
+                      <circle class="m3-ring-track" cx="32" cy="32" r="25"></circle>
+                      <circle class="m3-ring-fill" id="heroBatteryRing" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="34.56"></circle>
+                    </svg>
+                    <div class="m3-ring-center" id="heroBatteryPct">78%</div>
+                  </div>
+                  <div>
+                    <div class="charge-line">
+                      <span class="ms-icon filled bolt-ms" id="heroChargeBolt" title="正在充电">bolt</span>
+                      <span id="heroChargeText">正在充电</span>
+                    </div>
+                    <div class="telemetry-label">设备电量</div>
+                  </div>
+                </div>
+
+                <!-- Large Temperature Readout -->
+                <div class="telemetry-tile" style="justify-content:space-between;">
+                  <div>
+                    <div class="temp-big" id="heroTempBig">35.4°C</div>
+                    <div class="telemetry-label" id="heroTempLabel">电池温度正常</div>
+                  </div>
+                  <span class="ms-icon" id="heroTempIcon" style="font-size:22px;color:var(--md-primary);opacity:0.8;">device_thermostat</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Standalone Large Landscape Phone Screen Preview -->
+            <div class="phone-preview-wrap">
+              <div class="phone-frame" id="phonePreviewFrame">
+                <span class="phone-frame-badge" id="phonePreviewBadge">实时画面 · 活动选择列表</span>
+                <canvas class="phone-frame-canvas" id="phonePreviewCanvas" width="560" height="252"></canvas>
+                <div class="phone-frame-overlay">
+                  <span>程序不认识该界面，请手动返回游戏主页</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">选择阅读目标</div>
+                  <div class="card-subtitle">运行中可手动停止</div>
+                </div>
+              </div>
+
+              <div class="goal-grid">
+                <button class="goal-option span-2 selected" data-mode="all">
+                  <div class="goal-head"><span class="ms-icon">all_inclusive</span><strong>无限循环</strong></div>
+                  <span class="goal-desc">一直读到没有未读内容</span>
+                </button>
+                <button class="goal-option" data-mode="events">
+                  <div class="goal-head"><span class="ms-icon">collections_bookmark</span><strong>指定活动数</strong></div>
+                  <span class="goal-desc">依次阅读各个活动，读完给定数量的活动后停止</span>
+                </button>
+                <button class="goal-option" data-mode="chapters">
+                  <div class="goal-head"><span class="ms-icon">format_list_numbered</span><strong>指定章节数</strong></div>
+                  <span class="goal-desc">逐章阅读，读完给定数量的章节后停止</span>
+                </button>
+              </div>
+
+              <div class="count-row" id="countRow" style="display:none;padding:9px 12px;margin-bottom:10px;">
+                <div>
+                  <strong style="font-size:13px;" id="countLabel">目标数量</strong>
+                </div>
+                <div class="stepper">
+                  <button type="button" id="decBtn">−</button>
+                  <span id="countVal">3</span>
+                  <button type="button" id="incBtn">+</button>
+                </div>
+              </div>
+
+              <button class="btn-primary btn-full" id="runToggleBtn">
+                <span class="ms-icon filled" id="runBtnIcon">play_arrow</span>
+                <span id="runBtnLabel">开始任务</span>
+              </button>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">当前进度与主要日志内容</div>
+                  <div class="card-subtitle">当前活动：答えの出ない日々</div>
+                </div>
+                <button class="btn-tonal" onclick="switchPage('logs')">查看完整日志</button>
+              </div>
+
+              <div class="progress-bar-track"><div class="progress-bar-fill" id="progressBarFill"></div></div>
+
+              <div class="progress-stat cols-1" id="homeProgressStats"></div>
+
+              <div class="feed-list">
+                <div class="feed-item"><span class="feed-time">14:10:46</span><span>已完整读完活动「答えの出ない日々」（本次累计：2 个活动）</span></div>
+                <div class="feed-item"><span class="feed-time">14:10:47</span><span>[通知] 已通过 Bark 播报活动完成进度（电量 78% · 35.4°C）</span></div>
+                <div class="feed-item"><span class="feed-time">14:11:02</span><span>[活动] 已进入活动：My Searing Light</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: DEVICES -->
+        <section class="page" id="page-devices">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">已注册设备管理</div>
+                <div class="card-subtitle">所有设备绑定唯一设备 ID</div>
+              </div>
+              <button class="btn-tonal" onclick="openRegisterModal()">+ 注册新设备</button>
+            </div>
+            <div class="grid-equal" id="mainDeviceGrid"></div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: LOGS -->
+        <section class="page" id="page-logs">
+          <div class="card">
+            <div class="card-header">
+              <div class="seg-tabs">
+                <button class="active" onclick="setLogView('raw', this)">完整日志</button>
+                <button onclick="setLogView('summary', this)">关键摘要</button>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-tonal" onclick="showToast('已复制日志到剪贴板')">复制日志</button>
+                <button class="btn-tonal" onclick="document.getElementById('logBox').textContent='[日志已清空] 等待新输出…'">清空</button>
+              </div>
+            </div>
+            <div class="log-terminal" id="logBox">[14:08:12] start-gate-midway {'kind': 'event_list', 'frame': '0001-start-gate.png'}
+[14:08:13] unit-filter-already-all {'frame': '0002-navigate.png'}
+[14:08:14] event-list-already-at-top {'frame': '0005-filter-applied.png'}
+[14:08:21] inventory-complete {'event_title': '答えの出ない日々', 'queue': [1]}
+[活动] 已进入活动：答えの出ない日々
+[14:08:24] start-dialog-checkbox {'ticked': False, 'desired': True}
+[14:08:26] voice-no-tap {'attempt': 1, 'x': 1189, 'y': 809}
+[14:09:40] reading-progress {'taps': 160, 'avg_interval_s': 0.501, 'kind': 'story'}
+[14:10:42] chapter-confirmation-seen {'chapter': 1, 'verification': 'continuous_higher_chapters_read'}
+[14:10:46] event-confirmed {'event_title': '答えの出ない日々', 'completed_events': 2}
+[通知] 已通过 Bark 播报活动完成进度。</div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: SETTINGS -->
+        <section class="page" id="page-settings">
+          <div class="grid-equal">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Bark 推送通知</div>
+                  <div class="card-subtitle">输入Bark Key后程序将在关键节点为您发送通知消息</div>
+                </div>
+              </div>
+              <div style="margin-bottom:12px;">
+                <label style="font-size:12px;color:var(--md-on-surface-variant);display:block;margin-bottom:6px;">输入Bark Key</label>
+                <input class="text-input" id="barkKeyInput" type="password" value="••••••••••••••••••••" />
+              </div>
+              <div style="display:flex;gap:10px;">
+                <button class="btn-tonal" onclick="saveBarkDemo()">保存</button>
+                <button class="btn-tonal" onclick="showToast('测试推送发送成功！')">测试</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">电量保护</div>
+                  <div class="card-subtitle">实时读取电池状态，电量低时自动停止运行</div>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <h4>低电量安全停机阈值：<strong id="battVal">15%</strong></h4>
+                  <p>未充电且低于此电量时自动停机</p>
+                </div>
+                <input type="range" min="0" max="40" step="5" value="15" style="width:120px;accent-color:var(--md-primary);"
+                       oninput="document.getElementById('battVal').textContent = this.value == 0 ? '关闭' : this.value + '%'" />
+              </div>
+              <div class="setting-row">
+                <div>
+                  <h4>运行环境状态</h4>
+                  <p>ADB 37.0.3 就绪 · PP-OCRv6 small 就绪 · 本地 API 127.0.0.1</p>
+                </div>
+                <button class="btn-tonal" onclick="showToast('环境体检通过：ADB 与 OCR 正常')">检查环境</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL 1: REGISTER NEW DEVICE (Auto-Detect -> ADB Guide -> Params)
+       =================================================================== -->
+  <div class="modal-backdrop" id="registerModal">
+    <div class="modal">
+      <h3>注册新设备</h3>
+      <p class="modal-desc" id="regModalDesc">正在自动搜索局域网无线调试与 USB 有线设备。</p>
+
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button class="btn-tonal" onclick="simulateDetectResult(true)">模拟：自动检测到设备</button>
+        <button class="btn-tonal" onclick="simulateDetectResult(false)">模拟：未检测到 ADB</button>
+      </div>
+
+      <!-- Case A: Not Detected -> Guide user to enable ADB -->
+      <div id="regNotFoundBox" style="display:none;">
+        <div class="alert-box">
+          <strong>未检测到任何无线或 USB ADB 设备！</strong><br />
+          请在手机上打开「设置 → 开发者选项」，然后开启「USB 调试」、「无线调试」以及「USB 调试（安全设置）」，然后选择下方连接方式重试：
+        </div>
+        <div class="seg-tabs" style="margin-bottom:12px;">
+          <button class="active" onclick="setManualConn('wireless', this)">无线连接</button>
+          <button onclick="setManualConn('usb', this)">USB 有线连接</button>
+        </div>
+        <div id="manualWirelessInput" style="margin-bottom:12px;">
+          <div style="font-size:12px;color:var(--md-on-surface-variant);margin-bottom:6px;">需要先配对</div>
+          <input class="text-input" id="regIpInput" placeholder="输入手机无线调试地址及端口，例如 192.168.x.x:37425" />
+        </div>
+        <div id="manualUsbHint" style="display:none;font-size:13px;color:var(--md-on-surface-variant);margin-bottom:12px;">
+          请插入数据线并在手机弹窗点击「始终允许这台计算机进行调试」，然后点击下方按钮重新检测。
+        </div>
+        <button class="btn-tonal" onclick="simulateDetectResult(true)">重新连接并读取设备信息</button>
+      </div>
+
+      <!-- Case B: Detected -> Configure Name, Timeout & Brightness Params -->
+      <div id="regFoundBox">
+        <div class="alert-box ok">
+          已检测到设备：<strong>Xiaomi Pad 6</strong> <span class="device-serial-tag">SN: PAD6X9920</span>（无线连接 · 原息屏 2 分钟 · 原亮度 140 自动）
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:12px;color:var(--md-on-surface-variant);display:block;margin-bottom:6px;">设备备注名称（默认使用手机/平板型号）</label>
+          <input class="text-input" id="regNameInput" value="Xiaomi Pad 6" />
+        </div>
+        <div class="setting-row">
+          <div>
+            <h4>开始阅读时调至最低亮度</h4>
+            <p>本选项有助于防止OLED烧屏，如果您不知道这是什么，请不要关闭本功能。</p>
+          </div>
+          <label class="switch"><input type="checkbox" id="regDimSwitch" checked><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div>
+            <h4>结束后返回桌面并息屏</h4>
+            <p>适合完全无人值守运行</p>
+          </div>
+          <label class="switch"><input type="checkbox" id="regSleepSwitch" checked><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-text" onclick="closeModal('registerModal')">取消</button>
+        <button class="btn-primary" id="regSaveBtn" onclick="saveNewDevice()">保存并选中设备</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL 2: EDIT REGISTERED DEVICE
+       =================================================================== -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="device-name-row" style="margin-bottom:4px;">
+        <h3 style="margin-bottom:0;">编辑设备信息</h3>
+        <span class="device-serial-tag" id="editDeviceSerial"></span>
+      </div>
+      <p class="modal-desc">可随时调整设备备注名、最低亮度与自动息屏策略。</p>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:12px;color:var(--md-on-surface-variant);display:block;margin-bottom:6px;">设备名称</label>
+        <input class="text-input" id="editNameInput" />
+      </div>
+      <div class="setting-row">
+        <div>
+          <h4>开始阅读时调至最低亮度</h4>
+          <p>本选项有助于防止OLED烧屏，如果您不知道这是什么，请不要关闭本功能。</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="editDimSwitch"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <h4>结束后返回桌面并息屏</h4>
+          <p>适合完全无人值守运行</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="editSleepSwitch"><span class="slider"></span></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-text" style="color:var(--md-error);margin-right:auto;" onclick="deleteEditingDevice()">删除设备</button>
+        <button class="btn-text" onclick="closeModal('editModal')">取消</button>
+        <button class="btn-primary" onclick="saveEditedDevice()">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MODAL 3: SAFE EXIT (Restore Timeout -> Exit)
+       =================================================================== -->
+  <div class="modal-backdrop" id="exitModal">
+    <div class="modal">
+      <h3 style="margin-bottom:12px;">安全退出 ShizukuWizard</h3>
+      <div class="check-list" style="margin:12px 0;">
+        <div class="check-row">
+          <div>
+            <h4>恢复设备自动息屏时间</h4>
+            <p id="exitTimeoutDetail">准备将「iQOO Z8」从 30 分钟恢复为原 60 秒</p>
+          </div>
+          <span class="status-tag wait" id="exitStep1">待执行</span>
+        </div>
+        <div class="check-row">
+          <div>
+            <h4>清理运行锁与关闭本地服务</h4>
+            <p>确保下次正常启动</p>
+          </div>
+          <span class="status-tag wait" id="exitStep2">待执行</span>
+        </div>
+      </div>
+      <div class="modal-actions" id="exitActions">
+        <button class="btn-text" onclick="closeModal('exitModal')">取消</button>
+        <button class="btn-primary btn-danger" onclick="runSafeExitSequence()">安全退出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       PART C: GOODBYE / SESSION SUMMARY PAGE (After Safe Exit)
+       =================================================================== -->
+  <div class="goodbye-shell hidden" id="goodbyeShell">
+    <header class="wizard-topbar">
+      <div class="wizard-brand">
+        <div class="brand-icon">
+          <span class="ms-icon filled" style="font-size:22px;">water_drop</span>
+        </div>
+        <span>ShizukuWizard</span>
+      </div>
+      <button class="icon-btn" onclick="toggleTheme()">
+        <span class="ms-icon" style="font-size:18px;">dark_mode</span>
+        <span class="theme-lbl">切换深色</span>
+      </button>
+    </header>
+
+    <div class="wizard-body">
+      <div class="wizard-card" style="max-width:640px;text-align:center;">
+        <div class="welcome-logo" style="width:68px;height:68px;margin-bottom:16px;">
+          <span class="ms-icon filled" style="font-size:36px;">waving_hand</span>
+        </div>
+        <h1 style="font-size:26px;font-weight:700;margin-bottom:8px;">辛苦啦，下次见！</h1>
+        <p style="font-size:14px;color:var(--md-on-surface-variant);margin-bottom:18px;" id="goodbyeSubtitle">
+          ShizukuWizard 已安全关闭并恢复设备设置，本次会话成果如下：
+        </p>
+
+        <div class="progress-stat" id="goodbyeStats"></div>
+
+        <div class="goodbye-check-strip">
+          <span class="goodbye-pill"><span class="ms-icon">check_circle</span><span id="goodbyeTimeoutBadge">息屏时间已恢复为 60 秒</span></span>
+          <span class="goodbye-pill"><span class="ms-icon">check_circle</span>屏幕亮度已恢复</span>
+          <span class="goodbye-pill"><span class="ms-icon">check_circle</span>运行锁已清理</span>
+        </div>
+
+        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+          <button class="btn-tonal" style="height:46px;padding:0 22px;" onclick="restartFromGoodbye()">
+            <span class="ms-icon" style="font-size:18px;">replay</span>重新体验引导向导
+          </button>
+          <button class="btn-primary" onclick="showToast('正式版桌面软件点击此处将直接关闭窗口')">
+            <span class="ms-icon" style="font-size:18px;">close</span>关闭程序
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  </div><!-- /.desktop-window -->
+
+  <script>
+    // ---------- Mock State ----------
+    let devices = [
+      { id: "dev-1", name: "iQOO Z8", serial: "V2314A001", resW: 2388, resH: 1080, conn: "无线连接", addr: "192.168.1.100:38195", battery: "78%", charging: true, temp: "35.4°C", origTimeout: "60 秒", origBright: "128（自动）", dim: true, sleep: true },
+      { id: "dev-2", name: "Android 平板", serial: "TAB256002", resW: 2560, resH: 1600, conn: "USB 有线连接", addr: "", battery: "92%", charging: false, temp: "31.8°C", origTimeout: "2 分钟", origBright: "150（手动）", dim: false, sleep: false }
+    ];
+    let activeDeviceId = "dev-1";
+    let editingDeviceId = null;
+    let isRunning = false;
+    let isHighTemp = false;
+    let barkConfigured = true;
+    let selectedMode = "all";
+    let targetCount = 3;
+
+    function getActiveDevice() {
+      return devices.find(d => d.id === activeDeviceId) || devices[0];
+    }
+
+    // ---------- Wizard Navigation ----------
+    function goWizardStep(step) {
+      [1, 2, 3].forEach(n => {
+        document.getElementById("wstep-" + n).classList.toggle("active", n === step);
+        const pill = document.getElementById("pill-" + n);
+        pill.classList.remove("active", "done");
+        if (n < step) pill.classList.add("done");
+        if (n === step) pill.classList.add("active");
+      });
+      if (step === 2) runEnvCheckAnimation();
+      if (step === 3) renderDeviceLists();
+    }
+
+    function runEnvCheckAnimation() {
+      const title = document.getElementById("envStepTitle");
+      const adbTag = document.getElementById("envAdbTag");
+      const ocrTag = document.getElementById("envOcrTag");
+      const nextBtn = document.getElementById("envNextBtn");
+      title.textContent = "正在检测运行环境";
+      document.getElementById("envRepairBox").style.display = "none";
+      document.getElementById("envRepairAlert").textContent = "部分依赖缺失，点击下方按钮自动补全。";
+      adbTag.className = "status-tag wait"; adbTag.textContent = "检测中…";
+      ocrTag.className = "status-tag wait"; ocrTag.textContent = "检测中…";
+      document.getElementById("envAdbDesc").textContent = "Google";
+      document.getElementById("envOcrDesc").textContent = "PP-OCRv6 small";
+      nextBtn.disabled = true;
+
+      setTimeout(() => {
+        adbTag.className = "status-tag ok"; adbTag.textContent = "已就绪 (37.0.3)";
+      }, 350);
+      setTimeout(() => {
+        ocrTag.className = "status-tag ok"; ocrTag.textContent = "已就绪";
+        title.textContent = "运行环境完整";
+        nextBtn.disabled = false;
+      }, 700);
+    }
+
+    function simulateMissingEnv() {
+      document.getElementById("envStepTitle").textContent = "正在检测运行环境";
+      const ocrTag = document.getElementById("envOcrTag");
+      ocrTag.className = "status-tag warn"; ocrTag.textContent = "缺失模型";
+      document.getElementById("envOcrDesc").textContent = "未找到 det.onnx / rec.onnx";
+      document.getElementById("envRepairAlert").textContent = "部分依赖缺失，点击下方按钮自动补全。";
+      document.getElementById("envRepairBox").style.display = "block";
+      document.getElementById("envNextBtn").disabled = true;
+    }
+
+    function runAutoRepair(simulateFail = false) {
+      const title = document.getElementById("envStepTitle");
+      const ocrTag = document.getElementById("envOcrTag");
+      const alertBox = document.getElementById("envRepairAlert");
+      title.textContent = "正在自动补全运行环境";
+      ocrTag.className = "status-tag wait"; ocrTag.textContent = "自动下载中…";
+      setTimeout(() => {
+        if (simulateFail) {
+          title.textContent = "运行环境补全失败";
+          ocrTag.className = "status-tag warn"; ocrTag.textContent = "下载失败";
+          document.getElementById("envOcrDesc").textContent = "网络连接超时，未自动补全";
+          alertBox.innerHTML =
+            "<strong>自动下载失败（网络超时或无法访问）</strong><br/>" +
+            "请勿关闭程序，您可以手动下载缺失文件并解压至程序目录的 <code>tools/</code> 文件夹：<br/>" +
+            "1. ADB：Google Android Platform-Tools（解压至 <code>tools/platform-tools/</code>）<br/>" +
+            "2. OCR：PP-OCRv6 small 模型（放入 <code>tools/ocr/</code>），放置后点击「补全依赖」重新校验。";
+          document.getElementById("envNextBtn").disabled = true;
+          showToast("自动下载失败，已给出手动下载指引（程序不会崩溃）");
+          return;
+        }
+        title.textContent = "运行环境完整";
+        ocrTag.className = "status-tag ok"; ocrTag.textContent = "已就绪";
+        document.getElementById("envOcrDesc").textContent = "PP-OCRv6 small";
+        document.getElementById("envRepairBox").style.display = "none";
+        document.getElementById("envNextBtn").disabled = false;
+        showToast("缺失环境已自动补全完成！");
+      }, 750);
+    }
+
+    function enterMainApp() {
+      const dev = getActiveDevice();
+      document.getElementById("wizardShell").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+      syncHeroUI();
+      renderDeviceLists();
+      showToast(`已选中「${dev.name}」，息屏时间已锁定为 30 分钟`);
+    }
+
+    function backToWizard() {
+      if (isRunning) {
+        showToast("正在自动阅读中，请先停止任务再返回向导");
+        return;
+      }
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("wizardShell").classList.remove("hidden");
+      goWizardStep(1);
+    }
+
+    // ---------- Render Devices (Wizard + Main App) ----------
+    function renderDeviceLists() {
+      document.getElementById("navDevBadge").textContent = devices.length;
+      const wGrid = document.getElementById("wizardDeviceGrid");
+      wGrid.innerHTML = devices.map(d => `
+        <div class="dev-pick-card ${d.id === activeDeviceId ? "selected" : ""}" onclick="selectDevice('${d.id}')">
+          <div class="dev-pick-head">
+            <div class="device-name-row">
+              <h4>${d.name} ${d.id === activeDeviceId ? "✓" : ""}</h4>
+              <span class="device-serial-tag">SN: ${d.serial}</span>
+            </div>
+            <button class="btn-tonal" style="height:30px;padding:0 12px;font-size:12px;"
+                    onclick="event.stopPropagation();openEditModal('${d.id}')">编辑</button>
+          </div>
+          <div class="dev-pick-meta">
+            连接方式：${d.conn}<br/>
+            原始基准：息屏 ${d.origTimeout} · 亮度 ${d.origBright}<br/>
+            最低亮度：${d.dim ? "开启" : "关闭"} ｜ 结束后息屏：${d.sleep ? "开启" : "关闭"}
+          </div>
+        </div>
+      `).join("");
+
+      const mGrid = document.getElementById("mainDeviceGrid");
+      mGrid.innerHTML = devices.map(d => `
+        <div class="card card-tonal" onclick="selectDevice('${d.id}', true)" style="margin-bottom:0;cursor:pointer;${d.id === activeDeviceId ? "border:2px solid var(--md-primary);" : ""}">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <div class="device-name-row">
+                <div class="card-title">${d.name}</div>
+                <span class="device-serial-tag">SN: ${d.serial}</span>
+                ${d.id === activeDeviceId ? '<span class="chip" style="background:var(--md-primary);color:var(--md-on-primary);border:none;">当前使用</span>' : ""}
+              </div>
+              <div class="card-subtitle">${d.conn} · 原息屏 ${d.origTimeout} · 原亮度 ${d.origBright}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-tonal" onclick="event.stopPropagation();openEditModal('${d.id}')">编辑</button>
+            </div>
+          </div>
+          <div class="setting-row" onclick="event.stopPropagation()">
+            <div><h4>开始阅读时调至最低亮度</h4><p>本选项有助于防止OLED烧屏，如果您不知道这是什么，请不要关闭本功能。</p></div>
+            <label class="switch"><input type="checkbox" ${d.dim ? "checked" : ""} onchange="toggleDevField('${d.id}','dim',this.checked)"><span class="slider"></span></label>
+          </div>
+          <div class="setting-row" onclick="event.stopPropagation()">
+            <div><h4>结束后返回桌面并息屏</h4><p>适合完全无人值守运行</p></div>
+            <label class="switch"><input type="checkbox" ${d.sleep ? "checked" : ""} onchange="toggleDevField('${d.id}','sleep',this.checked)"><span class="slider"></span></label>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function selectDevice(id, notifySwitch = false) {
+      const changed = activeDeviceId !== id;
+      activeDeviceId = id;
+      renderDeviceLists();
+      syncHeroUI();
+      if (notifySwitch && changed) {
+        const dev = getActiveDevice();
+        showToast(`已恢复旧设备息屏，并切换为「${dev.name}」（30 分钟息屏）`);
+      }
+    }
+
+    function toggleDevField(id, field, val) {
+      const d = devices.find(item => item.id === id);
+      if (!d) return;
+      d[field] = val;
+      syncHeroUI();
+      showToast("已保存设备屏幕保护设置");
+    }
+
+    function syncHeroUI() {
+      const dev = getActiveDevice();
+      if (!dev) return;
+      document.getElementById("heroDeviceName").textContent = dev.name;
+      document.getElementById("heroDeviceSerial").textContent = `SN: ${dev.serial}`;
+      const connText = dev.addr ? `${dev.conn} · ${dev.addr}` : dev.conn;
+      document.getElementById("heroConnSub").textContent = connText;
+
+      const pctNum = Math.max(0, Math.min(100, parseInt(String(dev.battery || "78"), 10) || 0));
+      const circumference = 2 * Math.PI * 25; // r = 25 -> 157.08
+      const ring = document.getElementById("heroBatteryRing");
+      ring.style.strokeDasharray = circumference.toFixed(2);
+      ring.style.strokeDashoffset = (circumference * (1 - pctNum / 100)).toFixed(2);
+      document.getElementById("heroBatteryPct").textContent = pctNum + "%";
+      document.getElementById("heroChargeBolt").style.display = dev.charging ? "inline-flex" : "none";
+      document.getElementById("heroChargeText").textContent = dev.charging ? "正在充电" : "使用电池";
+
+      const tempEl = document.getElementById("heroTempBig");
+      const tempLbl = document.getElementById("heroTempLabel");
+      const tempIcon = document.getElementById("heroTempIcon");
+      if (isHighTemp) {
+        tempEl.textContent = "43.2°C";
+        tempEl.classList.add("hot");
+        tempLbl.textContent = "电池温度过高";
+        tempLbl.style.color = "var(--md-warn)";
+        if (tempIcon) tempIcon.style.color = "var(--md-warn)";
+      } else {
+        tempEl.textContent = dev.temp || "35.4°C";
+        tempEl.classList.remove("hot");
+        tempLbl.textContent = "电池温度正常";
+        tempLbl.style.color = "";
+        if (tempIcon) tempIcon.style.color = "var(--md-primary)";
+      }
+
+      document.getElementById("heroDimPolicy").innerHTML = `<span class="ms-icon">brightness_low</span>最低亮度：${dev.dim ? "开" : "关"}`;
+      document.getElementById("heroSleepPolicy").innerHTML = `<span class="ms-icon">bedtime</span>结束后息屏：${dev.sleep ? "开" : "关"}`;
+      // Dynamically compute the black-bezel device frame aspect ratio from actual screen resolution
+      const longSide = Math.max(dev.resW || 2388, dev.resH || 1080);
+      const shortSide = Math.min(dev.resW || 2388, dev.resH || 1080);
+      const frame = document.getElementById("phonePreviewFrame");
+      if (frame) {
+        frame.style.aspectRatio = `${longSide} / ${shortSide}`;
+      }
+      const canvas = document.getElementById("phonePreviewCanvas");
+      if (canvas) {
+        canvas.width = Math.round(240 * (longSide / shortSide));
+        canvas.height = 240;
+        renderMockFrame(currentPreviewMode);
+      }
+    }
+
+    // ---------- Register / Edit Modals ----------
+    function openRegisterModal() {
+      document.getElementById("registerModal").classList.add("open");
+      simulateDetectResult(true);
+    }
+
+    function simulateDetectResult(found) {
+      document.getElementById("regModalDesc").textContent = found
+        ? "正在自动搜索局域网无线调试与 USB 有线设备。"
+        : "未检测到设备";
+      document.getElementById("regFoundBox").style.display = found ? "block" : "none";
+      document.getElementById("regNotFoundBox").style.display = found ? "none" : "block";
+      document.getElementById("regSaveBtn").disabled = !found;
+    }
+
+    function setManualConn(mode, btn) {
+      btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("manualWirelessInput").style.display = mode === "wireless" ? "block" : "none";
+      document.getElementById("manualUsbHint").style.display = mode === "usb" ? "block" : "none";
+    }
+
+    function saveNewDevice() {
+      const name = document.getElementById("regNameInput").value.trim() || "新设备";
+      const newDev = {
+        id: "dev-" + Date.now(),
+        name,
+        serial: "PAD6X9920",
+        resW: 2880,
+        resH: 1800,
+        conn: "无线连接",
+        addr: "192.168.1.105:41283",
+        battery: "85%",
+        charging: false,
+        temp: "33.2°C",
+        origTimeout: "2 分钟",
+        origBright: "140（自动）",
+        dim: document.getElementById("regDimSwitch").checked,
+        sleep: document.getElementById("regSleepSwitch").checked
+      };
+      devices.push(newDev);
+      activeDeviceId = newDev.id;
+      closeModal("registerModal");
+      renderDeviceLists();
+      syncHeroUI();
+      showToast(`已注册并选中新设备「${name}」`);
+    }
+
+    function openEditModal(id) {
+      const d = devices.find(item => item.id === id);
+      if (!d) return;
+      editingDeviceId = id;
+      document.getElementById("editDeviceSerial").textContent = `SN: ${d.serial}`;
+      document.getElementById("editNameInput").value = d.name;
+      document.getElementById("editDimSwitch").checked = d.dim;
+      document.getElementById("editSleepSwitch").checked = d.sleep;
+      document.getElementById("editModal").classList.add("open");
+    }
+
+    function saveEditedDevice() {
+      const d = devices.find(item => item.id === editingDeviceId);
+      if (!d) return;
+      d.name = document.getElementById("editNameInput").value.trim() || d.name;
+      d.dim = document.getElementById("editDimSwitch").checked;
+      d.sleep = document.getElementById("editSleepSwitch").checked;
+      closeModal("editModal");
+      renderDeviceLists();
+      syncHeroUI();
+      showToast(`已更新设备「${d.name}」的配置`);
+    }
+
+    function deleteEditingDevice() {
+      if (devices.length <= 1) { showToast("至少保留一台已注册设备"); return; }
+      devices = devices.filter(item => item.id !== editingDeviceId);
+      if (!devices.some(d => d.id === activeDeviceId)) activeDeviceId = devices[0].id;
+      closeModal("editModal");
+      renderDeviceLists();
+      syncHeroUI();
+      showToast("已删除该设备");
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function saveBarkDemo() {
+      const val = document.getElementById("barkKeyInput").value.trim();
+      barkConfigured = val.length > 0;
+      showToast(barkConfigured ? "Bark Key 已保存" : "已清空 Bark Key（异常与高温将不再发送 Bark 通知）");
+    }
+
+    // ---------- Main App Pages & Run/Stop ----------
+    const pageMeta = {
+      home: ["控制台", "支持多种运行方式，任务进行中将详细列出各项数据"],
+      devices: ["设备管理", "管理独立配置的多台设备"],
+      logs: ["实时运行日志", "显示程序运行的详细日志记录"],
+      settings: ["系统偏好设置", "配置杂项设置"]
+    };
+
+    function switchPage(pageId) {
+      document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.page === pageId));
+      document.querySelectorAll(".page").forEach(sec => sec.classList.toggle("active", sec.id === "page-" + pageId));
+      document.getElementById("pageTitle").textContent = pageMeta[pageId][0];
+      document.getElementById("pageDesc").textContent = pageMeta[pageId][1];
+    }
+
+    document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchPage(btn.dataset.page)));
+
+    function renderProgressStats(containerId) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      if (selectedMode === "chapters") {
+        const doneCh = Math.min(targetCount, 3);
+        box.className = "progress-stat";
+        box.innerHTML = `
+          <div class="stat-box"><div class="num">${doneCh}</div><div class="lbl">已完成章节</div></div>
+          <div class="stat-box"><div class="num">1</div><div class="lbl">完整完成活动</div></div>
+          <div class="stat-box"><div class="num">${doneCh > 2 ? 1 : 0}</div><div class="lbl">不完整完成活动</div></div>
+        `;
+      } else {
+        box.className = "progress-stat cols-2";
+        box.innerHTML = `
+          <div class="stat-box"><div class="num">2</div><div class="lbl">完整完成活动</div></div>
+          <div class="stat-box"><div class="num">1</div><div class="lbl">不完整完成活动</div></div>
+        `;
+      }
+    }
+
+    function simulateHighTemp() {
+      isHighTemp = true;
+      syncHeroUI();
+      document.getElementById("tempBannerDesc").textContent = barkConfigured
+        ? "已通过 Bark 发送高温提醒，当前任务将继续运行不会中断。"
+        : "当前任务将继续运行不会中断。";
+      document.getElementById("homeTempBanner").classList.add("show");
+      switchPage("home");
+      showToast("已触发电池高温告警（任务继续运行，不会停机）");
+    }
+
+    function dismissTempBanner() {
+      isHighTemp = false;
+      document.getElementById("homeTempBanner").classList.remove("show");
+      syncHeroUI();
+    }
+
+    function simulateErrorState() {
+      isRunning = false;
+      const btn = document.getElementById("runToggleBtn");
+      btn.classList.remove("btn-danger");
+      document.getElementById("runBtnIcon").textContent = "play_arrow";
+      document.getElementById("runBtnLabel").textContent = "开始任务";
+      document.getElementById("safeExitFab").classList.remove("hidden");
+
+      const dot = document.getElementById("sidebarDot");
+      dot.classList.remove("running");
+      dot.classList.add("error");
+      document.getElementById("sidebarStatusText").textContent = "已安全停机";
+      document.getElementById("errBannerDesc").textContent = barkConfigured
+        ? "已自动恢复屏幕亮度 / 已通过 Bark 发送高优先级提醒"
+        : "已自动恢复屏幕亮度";
+      document.getElementById("homeErrorBanner").classList.add("show");
+      setPreviewDemo("unknown", null);
+      switchPage("home");
+      showToast("已模拟任务出错停机");
+    }
+
+    function dismissErrorBanner() {
+      document.getElementById("homeErrorBanner").classList.remove("show");
+      document.getElementById("sidebarDot").classList.remove("error");
+      document.getElementById("sidebarStatusText").textContent = "空闲就绪";
+    }
+
+    document.querySelectorAll(".goal-option").forEach(opt => {
+      opt.addEventListener("click", () => {
+        document.querySelectorAll(".goal-option").forEach(o => o.classList.remove("selected"));
+        opt.classList.add("selected");
+        selectedMode = opt.dataset.mode;
+        const row = document.getElementById("countRow");
+        row.style.display = (selectedMode === "events" || selectedMode === "chapters") ? "flex" : "none";
+        document.getElementById("countLabel").textContent = selectedMode === "events" ? "要读完几个活动？" : "要读完几个章节？";
+        renderProgressStats("homeProgressStats");
+      });
+    });
+
+    document.getElementById("decBtn").onclick = () => { if (targetCount > 1) targetCount--; document.getElementById("countVal").textContent = targetCount; renderProgressStats("homeProgressStats"); };
+    document.getElementById("incBtn").onclick = () => { targetCount++; document.getElementById("countVal").textContent = targetCount; renderProgressStats("homeProgressStats"); };
+    renderProgressStats("homeProgressStats");
+
+    document.getElementById("runToggleBtn").addEventListener("click", () => {
+      isRunning = !isRunning;
+      const btn = document.getElementById("runToggleBtn");
+      const lbl = document.getElementById("runBtnLabel");
+      const dot = document.getElementById("sidebarDot");
+      const status = document.getElementById("sidebarStatusText");
+      const fab = document.getElementById("safeExitFab");
+
+      if (isRunning) {
+        btn.classList.add("btn-danger");
+        document.getElementById("runBtnIcon").textContent = "stop_circle";
+        lbl.textContent = "停止任务";
+        dot.classList.remove("error");
+        dot.classList.add("running");
+        status.textContent = "自动阅读中";
+        fab.classList.add("hidden");
+        showToast("任务已开始（左侧安全退出按钮已隐藏）");
+      } else {
+        btn.classList.remove("btn-danger");
+        document.getElementById("runBtnIcon").textContent = "play_arrow";
+        lbl.textContent = "开始任务";
+        dot.classList.remove("running");
+        status.textContent = "空闲就绪";
+        fab.classList.remove("hidden");
+        showToast("已停止任务并恢复屏幕亮度");
+      }
+    });
+
+    // ---------- Safe Exit Flow (Restore Timeout -> Exit) ----------
+    function openSafeExitModal() {
+      const dev = getActiveDevice();
+      document.getElementById("exitTimeoutDetail").textContent = `准备将「${dev.name}」从 30 分钟恢复为原 ${dev.origTimeout}`;
+      document.getElementById("exitStep1").className = "status-tag wait"; document.getElementById("exitStep1").textContent = "待执行";
+      document.getElementById("exitStep2").className = "status-tag wait"; document.getElementById("exitStep2").textContent = "待执行";
+      document.getElementById("exitActions").innerHTML = `
+        <button class="btn-text" onclick="closeModal('exitModal')">取消</button>
+        <button class="btn-primary btn-danger" onclick="runSafeExitSequence()">安全退出</button>
+      `;
+      document.getElementById("exitModal").classList.add("open");
+    }
+
+    function runSafeExitSequence() {
+      const s1 = document.getElementById("exitStep1");
+      const s2 = document.getElementById("exitStep2");
+      document.getElementById("exitActions").innerHTML = `<button class="btn-tonal" disabled>正在安全收尾…</button>`;
+      s1.textContent = "恢复中…";
+      setTimeout(() => {
+        s1.className = "status-tag ok"; s1.textContent = "已恢复原息屏时间";
+        s2.textContent = "清理中…";
+      }, 500);
+      setTimeout(() => {
+        s2.className = "status-tag ok"; s2.textContent = "已安全清理";
+        setTimeout(() => {
+          closeModal("exitModal");
+          showGoodbyePage();
+        }, 380);
+      }, 950);
+    }
+
+    function showGoodbyePage() {
+      const dev = getActiveDevice();
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("goodbyeShell").classList.remove("hidden");
+      document.getElementById("goodbyeTimeoutBadge").textContent = `息屏时间已恢复为 ${dev.origTimeout}`;
+      renderProgressStats("goodbyeStats");
+    }
+
+    function restartFromGoodbye() {
+      document.getElementById("goodbyeShell").classList.add("hidden");
+      document.getElementById("wizardShell").classList.remove("hidden");
+      goWizardStep(1);
+    }
+
+    function setLogView(mode, btn) {
+      btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const box = document.getElementById("logBox");
+      box.textContent = mode === "summary"
+        ? "[14:08:21] [活动] 已进入活动：答えの出ない日々\n[14:10:46] 已完整读完活动「答えの出ない日々」（本次累计：2 个活动）\n[14:10:47] [通知] 已通过 Bark 播报活动完成进度。"
+        : "[14:08:12] start-gate-midway {'kind': 'event_list', 'frame': '0001-start-gate.png'}\n[14:08:13] unit-filter-already-all {'frame': '0002-navigate.png'}\n[14:08:14] event-list-already-at-top {'frame': '0005-filter-applied.png'}\n[14:08:21] inventory-complete {'event_title': '答えの出ない日々', 'queue': [1]}\n[活动] 已进入活动：答えの出ない日々\n[14:08:24] start-dialog-checkbox {'ticked': False, 'desired': True}\n[14:08:26] voice-no-tap {'attempt': 1, 'x': 1189, 'y': 809}\n[14:09:40] reading-progress {'taps': 160, 'avg_interval_s': 0.501, 'kind': 'story'}\n[14:10:42] chapter-confirmation-seen {'chapter': 1, 'verification': 'continuous_higher_chapters_read'}\n[14:10:46] event-confirmed {'event_title': '答えの出ない日々', 'completed_events': 2}\n[通知] 已通过 Bark 播报活动完成进度。";
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
+      html.setAttribute("data-theme", next);
+      document.querySelectorAll(".theme-lbl").forEach(el => el.textContent = next === "light" ? "切换深色" : "切换浅色");
+    }
+
+    // ---------- Top-Right Landscape Phone Preview Renderer ----------
+    // Demonstrates: (1) landscape known screen,
+    // (2) unknown / portrait screen auto-rotated & blurred with Gaussian blur + prompt message.
+    function renderMockFrame(mode) {
+      const canvas = document.getElementById("phonePreviewCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const src = document.createElement("canvas");
+      src.width = W;
+      src.height = H;
+      const sctx = src.getContext("2d");
+
+      if (mode === "unknown") {
+        // Simulated unrecognized screen (or auto-rotated portrait launcher)
+        const grad = sctx.createLinearGradient(0, 0, src.width, src.height);
+        grad.addColorStop(0, "#334155");
+        grad.addColorStop(1, "#1E293B");
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, src.width, src.height);
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 5; c++) {
+            sctx.fillStyle = c % 2 === 0 ? "#38BDF8" : "#F472B6";
+            sctx.beginPath();
+            sctx.roundRect(44 + c * 74, 34 + r * 72, 48, 48, 12);
+            sctx.fill();
+          }
+        }
+      } else {
+        // Simulated recognized landscape UI
+        const grad = sctx.createLinearGradient(0, 0, src.width, src.height);
+        grad.addColorStop(0, "#1D4E56");
+        grad.addColorStop(0.55, "#2C7A7B");
+        grad.addColorStop(1, "#81E6D9");
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, src.width, src.height);
+
+        // Left event cards & top bar sketch
+        sctx.fillStyle = "rgba(255,255,255,0.92)";
+        sctx.beginPath();
+        sctx.roundRect(14, 14, 24, 24, 12);
+        sctx.fill();
+        for (let i = 0; i < 3; i++) {
+          sctx.fillStyle = i === 0 ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.55)";
+          sctx.beginPath();
+          sctx.roundRect(22, 54 + i * 44, 128, 34, 8);
+          sctx.fill();
+        }
+        // Bottom-right confirm pill
+        sctx.fillStyle = "#5EEAD4";
+        sctx.beginPath();
+        sctx.roundRect(src.width - 96, src.height - 38, 80, 24, 12);
+        sctx.fill();
+      }
+
+      // If source image is portrait (height > width), auto-rotate 90deg into the horizontal phone frame.
+      ctx.save();
+      if (src.height > src.width) {
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.drawImage(src, -H / 2, -W / 2, H, W);
+      } else {
+        ctx.drawImage(src, 0, 0, W, H);
+      }
+      ctx.restore();
+    }
+
+    let currentPreviewMode = "landscape";
+    function setPreviewDemo(mode, btn) {
+      currentPreviewMode = mode;
+      if (btn) {
+        btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      const frame = document.getElementById("phonePreviewFrame");
+      const badge = document.getElementById("phonePreviewBadge");
+      frame.classList.toggle("is-unknown", mode !== "landscape");
+      badge.textContent = mode === "landscape" ? "实时画面 · 活动选择列表" : "未识别画面";
+      renderMockFrame(mode);
+    }
+
+    renderMockFrame("landscape");
+
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+  </script>
+</body>
+</html>

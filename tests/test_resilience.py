@@ -1,0 +1,517 @@
+"""Fault-injection tests for preflight checks, locking, ADB reconnect, and popups."""
+
+from __future__ import annotations
+
+import io
+import subprocess
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from PIL import Image
+
+from shizuku_wizard.device_io import AdbClient, DeviceError
+from shizuku_wizard.instance_lock import InstanceAlreadyRunningError, SingleInstanceLock
+from shizuku_wizard.ocr_runtime import OcrLine
+from shizuku_wizard.paths import Paths
+from shizuku_wizard.story_runner import Observation, StoryAutomation, StoryAutomationError
+
+
+def _png_bytes(size: tuple[int, int] = (1920, 1080)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, "white").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_single_instance_lock_blocks_second_holder_until_released() -> None:
+    lock_path = Paths.discover().work / "test-runs" / f"lock-{uuid4().hex}.lock"
+    first = SingleInstanceLock(lock_path)
+    second = SingleInstanceLock(lock_path)
+    try:
+        with first:
+            with pytest.raises(InstanceAlreadyRunningError, match="另一个阅读任务正在运行"):
+                second.acquire()
+        # After release, a new holder can acquire cleanly.
+        with second:
+            pass
+    finally:
+        lock_path.unlink(missing_ok=True)
+
+
+def test_adb_client_reconnects_after_transient_screenshot_failures() -> None:
+    layout = Paths.discover()
+    client = AdbClient(layout, "192.0.2.10:5555", reconnect_backoffs=(0.0, 0.0, 0.0))
+    png = _png_bytes()
+    calls = {"shot": 0, "reconnect": 0}
+
+    def fake_device(*args: str, timeout: float | None = None) -> subprocess.CompletedProcess[bytes]:
+        if args[:2] == ("exec-out", "screencap"):
+            calls["shot"] += 1
+            if calls["shot"] <= 2:
+                return subprocess.CompletedProcess(args, 1, b"", b"device offline")
+            return subprocess.CompletedProcess(args, 0, png, b"")
+        return subprocess.CompletedProcess(args, 0, b"device\n", b"")
+
+    def fake_reconnect() -> bool:
+        calls["reconnect"] += 1
+        return True
+
+    client._device = fake_device  # type: ignore[method-assign]
+    client.reconnect = fake_reconnect  # type: ignore[method-assign]
+    img = client.screenshot()
+    assert img.size == (1920, 1080)
+    assert calls["shot"] == 3
+    assert calls["reconnect"] == 2
+
+
+def test_adb_client_raises_friendly_error_when_all_reconnects_fail() -> None:
+    layout = Paths.discover()
+    client = AdbClient(layout, "192.0.2.10:5555", reconnect_backoffs=(0.0, 0.0))
+    client._device = lambda *args, timeout=None: subprocess.CompletedProcess(  # type: ignore[method-assign]
+        args, 1, b"", b"device offline"
+    )
+    client.reconnect = lambda: False  # type: ignore[method-assign]
+    with pytest.raises(DeviceError, match="已尝试重连 2 次"):
+        client.screenshot()
+
+
+def test_preflight_warns_cleanly_when_screen_asleep() -> None:
+    class AsleepClient:
+        serial = "fake:5555"
+
+        def is_screen_awake(self) -> bool:
+            return False
+
+    auto = StoryAutomation(Paths.discover(), AsleepClient(), ocr=object())  # type: ignore[arg-type]
+    auto._preflight_device_check()
+    log_text = auto.log_path.read_text(encoding="utf-8")
+    assert "preflight-screen-asleep" in log_text
+
+
+def test_daily_reset_popup_recovers_through_title_and_notice_to_event_list(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (1920, 1080), "white")
+    taps: list[tuple[int, int]] = []
+    frames = [
+        [
+            OcrLine("日付が変わりました。", 0.99, 760, 420, 360, 40),
+            OcrLine("タイトルへ戻ります。", 0.99, 760, 470, 360, 40),
+            OcrLine("OK", 0.99, 910, 680, 100, 44),
+        ],
+        [OcrLine("TAP TO START", 0.99, 780, 880, 360, 42)],
+        [
+            OcrLine("お知らせ", 0.99, 860, 180, 180, 40),
+            OcrLine("閉じる", 0.99, 900, 920, 120, 44),
+        ],
+        [
+            OcrLine("ガチャ", 0.99, 800, 960, 100, 40),
+            OcrLine("GACHA", 0.99, 800, 1000, 100, 30),
+        ],
+        [
+            OcrLine("ガチャ", 0.99, 800, 960, 100, 40),
+            OcrLine("GACHA", 0.99, 800, 1000, 100, 30),
+            OcrLine("ストーリー", 0.99, 1220, 960, 150, 40),
+        ],
+        [OcrLine("開催順", 0.99, 1400, 80, 120, 36)],
+    ]
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    class FakeOcr:
+        def __init__(self) -> None:
+            self.idx = 0
+
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = frames[min(self.idx, len(frames) - 1)]
+            self.idx += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    obs = auto.ensure_event_list()
+    assert obs.kind == "event_list"
+    # Tapped OK on reset popup -> title screen -> 閉じる on notice -> ストーリー on home
+    assert len(taps) == 4
+
+
+def test_network_error_retries_and_stops_after_three_failures(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (1920, 1080), "white")
+    net_lines = [
+        OcrLine("通信エラーが発生しました。", 0.99, 720, 430, 440, 40),
+        OcrLine("リトライ", 0.99, 900, 680, 140, 44),
+    ]
+    taps: list[tuple[int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    class AlwaysNetErrOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            return net_lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=AlwaysNetErrOcr())  # type: ignore[arg-type]
+    with pytest.raises(StoryAutomationError, match="已重试 3 次"):
+        auto.ensure_event_list()
+    assert len(taps) == 3
+
+
+def test_maintenance_popup_stops_immediately_without_tapping() -> None:
+    blank = Image.new("RGB", (1920, 1080), "white")
+    maint_lines = [
+        OcrLine("現在メンテナンス中です。", 0.99, 740, 450, 420, 40),
+        OcrLine("OK", 0.99, 910, 680, 100, 44),
+    ]
+    obs = Observation(image=blank, lines=maint_lines, path=Path("maint.png"))
+    assert obs.kind == "maintenance_or_update"
+
+    taps: list[tuple[int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    class MaintOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            return maint_lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=MaintOcr())  # type: ignore[arg-type]
+    with pytest.raises(StoryAutomationError, match="维护或强制更新"):
+        auto.ensure_event_list()
+    assert taps == []
+
+
+def test_start_and_read_waits_up_to_60s_and_checks_ocr_every_10s(monkeypatch) -> None:
+    from PIL import ImageDraw
+
+    from shizuku_wizard.story_runner import ReadResult
+
+    # Simulate a 40-second slow network load before story UI appears.
+    clock = {"t": 0.0}
+
+    def fake_monotonic() -> float:
+        return clock["t"]
+
+    def fake_sleep(seconds: float) -> None:
+        clock["t"] += seconds
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.monotonic", fake_monotonic)
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", fake_sleep)
+
+    loading_img = Image.new("RGB", (1920, 1080), "black")
+    story_img = Image.new("RGB", (1920, 1080), (40, 60, 90))
+    draw = ImageDraw.Draw(story_img)
+    cx, cy, r = 1920 - 120, 65, 28
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(250, 250, 250))
+    for dx in (-12, 0, 12):
+        draw.ellipse((cx + dx - 4, cy - 4, cx + dx + 4, cy + 4), fill=(30, 30, 30))
+
+    ocr_checks = {"count": 0}
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return story_img if clock["t"] >= 40.0 else loading_img
+
+    class FakeOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            ocr_checks["count"] += 1
+            return []
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    auto.configure_start_dialog = lambda _desired: Observation(  # type: ignore[method-assign]
+        image=loading_img, lines=[], path=Path("after.png")
+    )
+    auto.read_until_not_story = lambda **_kw: ReadResult(  # type: ignore[method-assign]
+        status="left_story", taps=10, elapsed=5.0, last_kind="other_button", screenshot=Path("done.png")
+    )
+
+    result = auto._start_and_read(False)
+    assert result.status == "left_story"
+    # During 40 seconds of loading, OCR was polled every 10 seconds (~3-4 checks).
+    assert 3 <= ocr_checks["count"] <= 5
+
+
+def test_ensure_event_list_tolerates_single_fade_transition_frame(monkeypatch) -> None:
+    from PIL import ImageDraw
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (1920, 1080), "white")
+    fake_story_fade = Image.new("RGB", (1920, 1080), (40, 60, 90))
+    draw = ImageDraw.Draw(fake_story_fade)
+    cx, cy, r = 1920 - 120, 65, 28
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(250, 250, 250))
+    for dx in (-12, 0, 12):
+        draw.ellipse((cx + dx - 4, cy - 4, cx + dx + 4, cy + 4), fill=(30, 30, 30))
+
+    screens = [
+        (blank, [OcrLine("第19話", 0.99, 1000, 300, 100, 40)]),
+        (fake_story_fade, []),  # single fade-in frame misread as story
+        (blank, []),  # brief loading/unknown frame
+        (blank, [OcrLine("開催順", 0.99, 1400, 80, 120, 36)]),
+    ]
+    idx = {"i": 0}
+    taps: list[tuple[int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return screens[min(idx["i"], len(screens) - 1)][0]
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    class SeqOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = screens[min(idx["i"], len(screens) - 1)][1]
+            idx["i"] += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=SeqOcr())  # type: ignore[arg-type]
+    obs = auto.ensure_event_list()
+    assert obs.kind == "event_list"
+    assert len(taps) == 1
+
+
+def test_ensure_event_list_still_stops_on_two_consecutive_story_frames(monkeypatch) -> None:
+    from PIL import ImageDraw
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    story_img = Image.new("RGB", (1920, 1080), (40, 60, 90))
+    draw = ImageDraw.Draw(story_img)
+    cx, cy, r = 1920 - 120, 65, 28
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(250, 250, 250))
+    for dx in (-12, 0, 12):
+        draw.ellipse((cx + dx - 4, cy - 4, cx + dx + 4, cy + 4), fill=(30, 30, 30))
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return story_img
+
+    class EmptyOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            return []
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=EmptyOcr())  # type: ignore[arg-type]
+    with pytest.raises(StoryAutomationError, match="还在剧情中"):
+        auto.ensure_event_list()
+
+
+def test_start_gate_allows_midway_start_from_event_list_and_waits_for_unknown(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (1920, 1080), "white")
+    frames = [
+        [],  # unknown screen -> must keep waiting without tapping
+        [OcrLine("開催順", 0.99, 1400, 80, 120, 36)],  # event_list -> allowed midway start
+    ]
+    idx = {"i": 0}
+    taps: list[tuple[int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    class SeqOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = frames[min(idx["i"], len(frames) - 1)]
+            idx["i"] += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=SeqOcr())  # type: ignore[arg-type]
+    obs = auto._wait_for_home_at_start()
+    assert obs.kind == "event_list"
+    assert taps == []
+    assert idx["i"] == 2
+
+
+def test_continuous_read_confirms_when_chapter_1_scrolled_off_and_higher_chapters_are_read() -> None:
+    from shizuku_wizard.reading_task import ChapterChoice
+
+    blank = Image.new("RGB", (2388, 1080), "white")
+    top_after_ch8 = Observation(
+        image=blank,
+        lines=[
+            OcrLine("第8話", 0.99, 1250, 290, 120, 40),
+            OcrLine("第7話", 0.99, 1250, 450, 120, 40),
+            OcrLine("第6話", 0.99, 1250, 610, 120, 40),
+            OcrLine("第5話", 0.99, 1250, 770, 120, 40),
+        ],
+        path=Path("after-continuous.png"),
+    )
+
+    class FakeClient:
+        serial = "fake:5555"
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    auto._settle_to_chapter_list = lambda: top_after_ch8  # type: ignore[method-assign]
+
+    # Continuous read from chapter 1 -> returns at chapters 8..5 all read -> confirmed!
+    confirmed = auto._confirm_chapter_without_rescan(
+        ChapterChoice(chapter=1, expected_status="unread", continuous=True)
+    )
+    assert confirmed is top_after_ch8
+
+    # Non-continuous read of chapter 1 missing from frame must still NOT be confirmed.
+    not_confirmed = auto._confirm_chapter_without_rescan(
+        ChapterChoice(chapter=1, expected_status="skip", continuous=False)
+    )
+    assert not_confirmed is None
+
+
+def test_unit_sidebar_resets_to_all_when_not_subete_and_skips_when_already_all(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (2388, 1080), "white")
+
+    # Case 1: Already すべて -> 0 taps.
+    already_all = Observation(
+        image=blank,
+        lines=[
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("ユニット", 0.99, 109, 532, 97, 34),
+            OcrLine("すべて", 0.99, 124, 576, 72, 26),
+        ],
+        path=Path("all.png"),
+    )
+    taps: list[tuple[int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    # Case 2: Currently filtered to Leo/need -> taps '>' above ユニット -> picks topmost すべて.
+    ocr_seq = [
+        [
+            OcrLine("すべて", 0.99, 140, 210, 90, 34),
+            OcrLine("Leo/need", 0.99, 140, 320, 140, 34),
+        ],
+        [
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("ユニット", 0.99, 109, 532, 97, 34),
+            OcrLine("すべて", 0.99, 124, 576, 72, 26),
+        ],
+    ]
+    idx = {"i": 0}
+
+    class SeqOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = ocr_seq[min(idx["i"], len(ocr_seq) - 1)]
+            idx["i"] += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=SeqOcr())  # type: ignore[arg-type]
+    assert auto._ensure_unit_filter_all(already_all) is already_all
+    assert taps == []
+
+    filtered_leoneed = Observation(
+        image=blank,
+        lines=[
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("ユニット", 0.99, 109, 532, 97, 34),
+            OcrLine("Leo/need", 0.99, 110, 576, 110, 26),
+        ],
+        path=Path("leoneed.png"),
+    )
+    after = auto._ensure_unit_filter_all(filtered_leoneed)
+    assert len(taps) == 2
+    # First tap: '>' above ユニット (y < 532); second tap: topmost すべて in drawer (y ~ 227).
+    assert taps[0][1] < 532
+    assert 200 <= taps[1][1] <= 260
+    assert after.kind == "event_list"
+
+
+def test_event_list_scrolls_to_top_when_card_exists_above_selected(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (2388, 1080), "white")
+
+    # Already at top (no OCR/banner in above-slot): 0 swipes.
+    at_top = Observation(
+        image=blank,
+        lines=[OcrLine("開催順", 0.99, 1950, 50, 120, 36)],
+        path=Path("top.png"),
+    )
+    swipes: list[tuple[int, int, int, int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 450) -> None:
+            swipes.append((x1, y1, x2, y2, duration_ms))
+
+    # After 1 swipe, the card above disappears and we are at the topmost event.
+    ocr_seq = [[OcrLine("開催順", 0.99, 1950, 50, 120, 36)]]
+    idx = {"i": 0}
+
+    class SeqOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = ocr_seq[min(idx["i"], len(ocr_seq) - 1)]
+            idx["i"] += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=SeqOcr())  # type: ignore[arg-type]
+    assert auto._ensure_top_event_selected(at_top) is at_top
+    assert swipes == []
+
+    # Not at top: an event card title appears in the above-slot (x=13%..27%, y=16%..36%).
+    scrolled_down = Observation(
+        image=blank,
+        lines=[
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("キーストーリー", 0.99, 360, 240, 140, 30),
+        ],
+        path=Path("scrolled.png"),
+    )
+    after = auto._ensure_top_event_selected(scrolled_down)
+    assert len(swipes) == 1
+    # Swipe is on the left event column, pulling downwards (y2 > y1) to scroll to top.
+    assert swipes[0][1] < swipes[0][3]
+    assert after.kind == "event_list"
+
+
+def test_chapter_subtitle_extraction_and_main_console_visibility() -> None:
+    from shizuku_wizard.backend import summarize_log_line
+
+    blank = Image.new("RGB", (2388, 1080), "white")
+    ch_line = OcrLine("第8話", 0.99, 1250, 290, 110, 36)
+    sub_line = OcrLine("この先へ", 0.99, 1252, 332, 160, 30)
+    obs = Observation(
+        image=blank,
+        lines=[ch_line, sub_line, OcrLine("第7話", 0.99, 1250, 450, 110, 36)],
+        path=Path("list.png"),
+    )
+    assert StoryAutomation._chapter_subtitle_for_line(obs, ch_line) == "この先へ"
+    assert summarize_log_line("[活动] 已进入活动：My Searing Light")
+    assert summarize_log_line("[章节] 即将进入第 8 话：この先へ")

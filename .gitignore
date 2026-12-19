@@ -1,0 +1,32 @@
+# Local runtimes, downloaded tools, and package caches
+.venv/
+.tools/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+pytest-cache-files-*/
+.ruff_cache/
+.mypy_cache/
+
+# Local run data, debug captures, generated reports and device profiles
+work/
+outputs/
+profiles/
+cache/
+*.log
+
+# Downloaded third-party models and locally captured recognition assets
+resource/base/model/ocr/
+resource/base/model/
+resource/base/image/
+*.onnx
+
+# Local secrets / overrides
+.env
+.env.*
+
+# Locally built native launcher binary (rebuilt via scripts/build_exe.py)
+ShizukuWizard.exe
+dist/
+build/
