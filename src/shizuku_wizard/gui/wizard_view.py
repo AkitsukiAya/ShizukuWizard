@@ -393,10 +393,12 @@ class WizardView(QWidget):
         rl.setSpacing(8)
         self._repair_card = QFrame()
         self._repair_card.setProperty("card", "alert-warn")
+        self._repair_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         rcl = QVBoxLayout(self._repair_card)
-        rcl.setContentsMargins(14, 10, 14, 10)
+        rcl.setContentsMargins(14, 12, 14, 12)
         self._repair_alert = QLabel(t("wizard.step2.missing_alert"))
         self._repair_alert.setWordWrap(True)
+        self._repair_alert.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._repair_alert.setStyleSheet(f"color: {self._palette.warn}; font-size: 12.5px;")
         rcl.addWidget(self._repair_alert)
         rl.addWidget(self._repair_card)
@@ -437,6 +439,8 @@ class WizardView(QWidget):
         tl.setStyleSheet("font-size: 13.5px; font-weight: 700;")
         dl = QLabel(desc)
         dl.setProperty("role", "muted")
+        dl.setWordWrap(True)
+        dl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         dl.setStyleSheet("font-size: 12px;")
         col.addWidget(tl)
         col.addWidget(dl)
@@ -474,6 +478,7 @@ class WizardView(QWidget):
         sub = QLabel(t("wizard.step3.subtitle"))
         sub.setProperty("role", "muted")
         sub.setWordWrap(True)
+        sub.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         sub.setStyleSheet("font-size: 12.5px;")
         header.addWidget(sub)
         lay.addLayout(header)
@@ -544,10 +549,16 @@ class WizardView(QWidget):
         return w
 
     def _relayout_card(self) -> None:
-        self._scan_info_lbl.updateGeometry()
-        self._scan_info_box.updateGeometry()
-        self._conn_err_lbl.updateGeometry()
-        self._conn_err_box.updateGeometry()
+        for w in (
+            self._repair_alert,
+            self._repair_card,
+            self._repair_box,
+            self._scan_info_lbl,
+            self._scan_info_box,
+            self._conn_err_lbl,
+            self._conn_err_box,
+        ):
+            w.updateGeometry()
         cur = self._stack.currentWidget()
         if cur is not None and cur.layout() is not None:
             cur.layout().activate()
@@ -601,6 +612,7 @@ class WizardView(QWidget):
             self._repair_alert.setText(t("wizard.step2.missing_alert"))
             self._repair_box.show()
             self._env_next_btn.setEnabled(False)
+        self._relayout_card()
 
     def _run_repair(self) -> None:
         self._env_title.setText(t("wizard.step2.title_repairing"))
@@ -622,6 +634,7 @@ class WizardView(QWidget):
             self._ocr_icon.set_state("ok" if env.ocr_model_ready else "error")
             self._repair_alert.setText(t("wizard.step2.repair_failed_alert", error=msg))
             self._repair_box.show()
+            self._relayout_card()
 
     def refresh_devices(self) -> None:
         if self._scan_worker is not None and self._scan_worker.isRunning():

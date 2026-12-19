@@ -642,9 +642,9 @@ class AlertStackWidget(QWidget):
         # High-temp warning card
         self._temp_card = QFrame(self)
         self._temp_card.setProperty("card", "alert-warn")
-        self._temp_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._temp_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         tl = QHBoxLayout(self._temp_card)
-        tl.setContentsMargins(14, 10, 12, 10)
+        tl.setContentsMargins(14, 12, 12, 12)
         tl.setSpacing(10)
         self._temp_icon = QLabel()
         self._temp_icon.setFixedSize(20, 20)
@@ -656,8 +656,10 @@ class AlertStackWidget(QWidget):
         t_col.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self._temp_title = QLabel()
         self._temp_title.setWordWrap(True)
+        self._temp_title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._temp_desc = QLabel()
         self._temp_desc.setWordWrap(True)
+        self._temp_desc.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         t_col.addWidget(self._temp_title)
         t_col.addWidget(self._temp_desc)
         tl.addLayout(t_col, 1)
@@ -673,9 +675,9 @@ class AlertStackWidget(QWidget):
         # Error alert card
         self._err_card = QFrame(self)
         self._err_card.setProperty("card", "alert-error")
-        self._err_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._err_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         el = QVBoxLayout(self._err_card)
-        el.setContentsMargins(14, 10, 14, 10)
+        el.setContentsMargins(14, 12, 14, 12)
         el.setSpacing(6)
 
         e_top = QHBoxLayout()
@@ -690,10 +692,10 @@ class AlertStackWidget(QWidget):
         e_col.setSpacing(2)
         self._err_title = QLabel()
         self._err_title.setWordWrap(True)
-        self._err_title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._err_title.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._err_desc = QLabel()
         self._err_desc.setWordWrap(True)
-        self._err_desc.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._err_desc.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         e_col.addWidget(self._err_title)
         e_col.addWidget(self._err_desc)
         e_top.addLayout(e_col, 1)
@@ -767,14 +769,20 @@ class AlertStackWidget(QWidget):
         self._err_logs_btn.set_colors(border=p.error, text=p.on_error_container)
         self._err_close_btn.set_colors(border=p.error, text=p.on_error_container)
 
+    def _relayout_stack(self) -> None:
+        for w in (self._temp_title, self._temp_desc, self._temp_card, self._err_title, self._err_desc, self._err_card):
+            w.updateGeometry()
+        if self.layout() is not None:
+            self.layout().activate()
+        self.adjustSize()
+
     def show_high_temp(self, temp_str: str, *, bark_enabled: bool) -> None:
         self._temp_title.setText(t("home.alert.high_temp_title", temp=temp_str))
         desc_key = "home.alert.high_temp_desc_with_bark" if bark_enabled else "home.alert.high_temp_desc_no_bark"
         self._temp_desc.setText(t(desc_key))
         self._temp_card.show()
-        self._temp_card.adjustSize()
         self.show()
-        self.adjustSize()
+        self._relayout_stack()
         self.raise_()
         self._animate_card_in("temp", self._temp_card, self._temp_opacity)
 
@@ -783,9 +791,8 @@ class AlertStackWidget(QWidget):
         desc_key = "home.alert.error_desc_with_bark" if bark_enabled else "home.alert.error_desc_no_bark"
         self._err_desc.setText(t(desc_key))
         self._err_card.show()
-        self._err_card.adjustSize()
         self.show()
-        self.adjustSize()
+        self._relayout_stack()
         self.raise_()
         self._animate_card_in("err", self._err_card, self._err_opacity)
 

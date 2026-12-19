@@ -4,6 +4,10 @@
 
 **ShizukuWizard** 是一个桌面端辅助阅读工具：在电脑上通过标准 ADB 截屏 + 本地离线 OCR（MaaFramework + PP-OCRv6 small）+ 像素色彩启发式识别日服 PJSK 剧情界面状态，模拟普通人工点击逐句推进活动剧情。
 
+> **使用反馈说明**：由于测试条件所限，无法完全消除所有潜在的问题，恳请使用者发现问题后及时提出反馈（欢迎在 [Issues](../../issues) 中提交，并尽量附上 `work/runs/` 中对应的日志或报错信息以便定位）。
+
+![ShizukuWizard 主控制台界面预览](docs/images/dashboard-preview.png)
+
 ---
 
 ## 核心特性

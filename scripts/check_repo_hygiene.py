@@ -24,6 +24,7 @@ IGNORED_TOP_DIRS = {
     "work",
 }
 IGNORED_FILES = {"ShizukuWizard.exe"}
+ALLOWED_OWN_UI_PREVIEWS = {("docs", "images", "dashboard-preview.png")}
 FORBIDDEN_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".onnx", ".exe", ".dll", ".pyd"}
 REQUIRED_GITIGNORE_RULES = ("work/", "profiles/", ".venv/", ".tools/", "*.onnx")
 
@@ -66,6 +67,8 @@ def check_hygiene(root: Path = PROJECT_ROOT) -> list[str]:
         if len(parts) == 1 and parts[0] in IGNORED_FILES:
             continue
         if parts[:3] == ("resource", "base", "model"):
+            continue
+        if parts in ALLOWED_OWN_UI_PREVIEWS:
             continue
         if path.suffix.lower() in FORBIDDEN_SUFFIXES:
             issues.append(f"可追踪目录中发现禁止入库的二进制/图片文件：{rel}")

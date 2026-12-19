@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -109,6 +110,7 @@ class RegisterDeviceDialog(QDialog):
         self._desc = QLabel(t("dialog.register.desc_searching"))
         self._desc.setProperty("role", "muted")
         self._desc.setWordWrap(True)
+        self._desc.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         root.addWidget(self._desc)
 
         # Not-found section
@@ -119,13 +121,15 @@ class RegisterDeviceDialog(QDialog):
 
         warn_card = QFrame()
         warn_card.setProperty("card", "alert-warn")
+        warn_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         wl = QVBoxLayout(warn_card)
-        wl.setContentsMargins(14, 10, 14, 10)
+        wl.setContentsMargins(14, 12, 14, 12)
         self._warn_title = QLabel(t("dialog.register.not_found_title"))
         self._warn_title.setStyleSheet(f"color: {palette.warn}; font-weight: 700; font-size: 13px;")
         self._warn_body = QLabel(t("dialog.register.not_found_body"))
         self._warn_body.setStyleSheet(f"color: {palette.warn}; font-size: 12px;")
         self._warn_body.setWordWrap(True)
+        self._warn_body.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         wl.addWidget(self._warn_title)
         wl.addWidget(self._warn_body)
         nfl.addWidget(warn_card)
@@ -161,6 +165,7 @@ class RegisterDeviceDialog(QDialog):
         self._usb_hint = QLabel(t("dialog.register.usb_hint"))
         self._usb_hint.setProperty("role", "muted")
         self._usb_hint.setWordWrap(True)
+        self._usb_hint.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._usb_hint.setStyleSheet("font-size: 12.5px;")
         self._usb_hint.hide()
         nfl.addWidget(self._usb_hint)
@@ -182,10 +187,12 @@ class RegisterDeviceDialog(QDialog):
 
         self._ok_card = QFrame()
         self._ok_card.setProperty("card", "alert-ok")
+        self._ok_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         okl = QVBoxLayout(self._ok_card)
-        okl.setContentsMargins(14, 10, 14, 10)
+        okl.setContentsMargins(14, 12, 14, 12)
         self._found_label = QLabel()
         self._found_label.setWordWrap(True)
+        self._found_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._found_label.setStyleSheet(f"color: {palette.ok}; font-size: 12.5px; font-weight: 600;")
         self._found_serial = QLabel()
         self._found_serial.setProperty("pill", "serial")
@@ -195,6 +202,7 @@ class RegisterDeviceDialog(QDialog):
 
         self._dup_label = QLabel()
         self._dup_label.setWordWrap(True)
+        self._dup_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._dup_label.setStyleSheet(f"color: {palette.error}; font-size: 12.5px; font-weight: 700;")
         self._dup_label.hide()
         fl.addWidget(self._dup_label)
@@ -248,6 +256,7 @@ class RegisterDeviceDialog(QDialog):
         d_lbl.setProperty("role", "muted")
         d_lbl.setStyleSheet("font-size: 11.5px;")
         d_lbl.setWordWrap(True)
+        d_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         col.addWidget(t_lbl)
         col.addWidget(d_lbl)
         lay.addLayout(col, 1)
@@ -264,6 +273,15 @@ class RegisterDeviceDialog(QDialog):
         self._tab_usb.style().polish(self._tab_usb)
         self._wireless_wrap.setVisible(mode == "wireless")
         self._usb_hint.setVisible(mode == "usb")
+        self._relayout_dialog()
+
+    def _relayout_dialog(self) -> None:
+        for w in (self._desc, self._warn_body, self._usb_hint, self._found_label, self._dup_label):
+            w.updateGeometry()
+        if self.layout() is not None:
+            self.layout().activate()
+        self.adjustSize()
+        QTimer.singleShot(0, self.adjustSize)
 
     def _start_probe(self, manual_addr: str, manual_mode: str) -> None:
         self._desc.setText(t("dialog.register.desc_searching"))
@@ -290,7 +308,7 @@ class RegisterDeviceDialog(QDialog):
             self._found_box.hide()
             self._not_found_box.show()
             self._save_btn.setEnabled(False)
-            self.adjustSize()
+            self._relayout_dialog()
             return
 
         self._probed = probed
@@ -321,7 +339,7 @@ class RegisterDeviceDialog(QDialog):
         else:
             self._dup_label.hide()
             self._save_btn.setEnabled(True)
-        self.adjustSize()
+        self._relayout_dialog()
 
     def _on_save(self) -> None:
         if self._probed is None:
@@ -441,6 +459,7 @@ class EditDeviceDialog(QDialog):
         dl.setProperty("role", "muted")
         dl.setStyleSheet("font-size: 11.5px;")
         dl.setWordWrap(True)
+        dl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         col.addWidget(tl)
         col.addWidget(dl)
         lay.addLayout(col, 1)
@@ -460,7 +479,13 @@ class EditDeviceDialog(QDialog):
     def _on_delete(self) -> None:
         if len(self._backend.list_devices()) <= 1:
             self._warn_lbl.setText(t("dialog.edit.keep_one_warn"))
+            self._warn_lbl.setWordWrap(True)
+            self._warn_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
             self._warn_lbl.show()
+            if self.layout() is not None:
+                self.layout().activate()
+            self.adjustSize()
+            QTimer.singleShot(0, self.adjustSize)
             return
         self._backend.remove_device(self._device.name)
         self.deleted = True
@@ -543,6 +568,7 @@ class SafeExitDialog(QDialog):
     def _build_check_row(self, title: str, detail: str, tag: QLabel) -> QFrame:
         card = QFrame()
         card.setProperty("card", "check-row")
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         lay = QHBoxLayout(card)
         lay.setContentsMargins(14, 12, 14, 12)
         col = QVBoxLayout()
@@ -553,6 +579,7 @@ class SafeExitDialog(QDialog):
         dl.setProperty("role", "muted")
         dl.setStyleSheet("font-size: 12px;")
         dl.setWordWrap(True)
+        dl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         col.addWidget(tl)
         col.addWidget(dl)
         lay.addLayout(col, 1)

@@ -145,6 +145,7 @@ class _GoalCard(QFrame):
 
         self._desc_lbl = QLabel(desc)
         self._desc_lbl.setWordWrap(True)
+        self._desc_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self._desc_lbl.setProperty("role", "muted")
         self._lay.addWidget(self._desc_lbl)
 
@@ -314,6 +315,7 @@ class _DeviceManageCard(QFrame):
         dl.setProperty("role", "muted")
         dl.setStyleSheet("font-size: 11.5px;")
         dl.setWordWrap(True)
+        dl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         col.addWidget(tl)
         col.addWidget(dl)
         rl.addLayout(col, 1)
@@ -886,6 +888,7 @@ class MainView(QWidget):
         bs.setProperty("role", "muted")
         bs.setStyleSheet("font-size: 12px;")
         bs.setWordWrap(True)
+        bs.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         b_head.addWidget(bt)
         b_head.addWidget(bs)
         bl.addLayout(b_head)
@@ -900,6 +903,7 @@ class MainView(QWidget):
         bsw_d.setProperty("role", "muted")
         bsw_d.setStyleSheet("font-size: 11.5px;")
         bsw_d.setWordWrap(True)
+        bsw_d.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         bark_sw_col.addWidget(bsw_t)
         bark_sw_col.addWidget(bsw_d)
         self._bark_switch = M3Switch(bark_enabled)
@@ -950,6 +954,7 @@ class MainView(QWidget):
         ps.setProperty("role", "muted")
         ps.setStyleSheet("font-size: 12px;")
         ps.setWordWrap(True)
+        ps.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         p_head.addWidget(pt)
         p_head.addWidget(ps)
         pl.addLayout(p_head)
@@ -1115,8 +1120,11 @@ class MainView(QWidget):
     def _render_progress_stats(self) -> None:
         while self._stats_row.count():
             item = self._stats_row.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
 
         if self._selected_mode == "chapters":
             items = [
@@ -1132,6 +1140,7 @@ class MainView(QWidget):
         for num, lbl in items:
             box = QFrame()
             box.setProperty("card", "stat")
+            box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             bl = QVBoxLayout(box)
             bl.setContentsMargins(10, 9, 10, 9)
             bl.setSpacing(1)
