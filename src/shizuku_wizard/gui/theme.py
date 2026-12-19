@@ -297,7 +297,7 @@ def build_stylesheet(p: ThemePalette) -> str:
         font-weight: 600;
     }}
     QLabel[pill="serial"] {{
-        font-family: "Sarasa Mono SC", "Cascadia Mono", "Consolas", monospace;
+        font-family: "Sarasa Gothic SC", "更纱黑体 SC", "Microsoft YaHei UI", sans-serif;
         font-size: 11px;
         color: {p.on_surface_variant};
     }}
@@ -305,7 +305,7 @@ def build_stylesheet(p: ThemePalette) -> str:
         color: {p.on_surface_variant};
     }}
     QLabel[role="mono-muted"] {{
-        font-family: "Sarasa Mono SC", "Cascadia Mono", "Consolas", monospace;
+        font-family: "Sarasa Gothic SC", "更纱黑体 SC", "Microsoft YaHei UI", sans-serif;
         font-size: 11.5px;
         color: {p.on_surface_variant};
     }}
@@ -524,7 +524,7 @@ def build_stylesheet(p: ThemePalette) -> str:
         border: 1px solid #263534;
         border-radius: 16px;
         padding: 12px;
-        font-family: "Sarasa Mono SC", "Cascadia Mono", "Consolas", monospace;
+        font-family: "Sarasa Gothic SC", "更纱黑体 SC", "Microsoft YaHei UI", sans-serif;
         font-size: 12px;
     }}
 

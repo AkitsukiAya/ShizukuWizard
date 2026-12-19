@@ -1432,7 +1432,7 @@ class MainView(QWidget):
         il.setSpacing(8)
         ts = QLabel(stamp)
         ts.setStyleSheet(
-            f"font-family: 'Sarasa Mono SC', monospace; font-size: 11.5px; font-weight: 700; color: {self._palette.primary};"
+            f"font-family: 'Sarasa Gothic SC', '更纱黑体 SC', sans-serif; font-size: 11.5px; font-weight: 700; color: {self._palette.primary};"
         )
         # Allow long file paths without spaces to wrap cleanly without causing horizontal scrolling
         wrapped_text = text.replace("\\", "\\\u200b").replace("/", "/\u200b")
