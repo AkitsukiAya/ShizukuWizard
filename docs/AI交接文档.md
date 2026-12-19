@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-19 23:06（北京时间，UTC+8）  
+> 最后更新：2026-12-20 00:57（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**阶段 1～4 全部完成并已生成开箱即用单文件 Release 版 `ShizukuWizard.exe`！纯原生无边框 Material You 桌面端（PyInstaller `--onefile` 全内置 Python 运行时、PySide6、MaaFramework、Google ADB、PP-OCRv6 small 模型、更纱黑体 SC 字体与中/日/英三语语言包，零 Python、零 `.bat`）、全部 `.bat` 脚本已移除、`paths.py` + `backend.py` + `scripts/entry_gui.py` 完整适配冻结单文件模式与 `--cli` 子进程派发、单文件 Release 已输出至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard.exe`，源码仓库同步净化至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\ShizukuWizard`。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.4.exe`！全内置 Python 运行时、PySide6、MaaFramework、Google ADB、PP-OCRv6 small 模型、更纱黑体 SC（`Sarasa Gothic SC` Regular/Bold）与更纱等宽黑体 SC（`Sarasa Mono SC` Regular/Bold）字体、中/日/英三语语言包；已全量修复向导/弹窗/悬浮告警的换行裁切问题、欢迎页副标题截断与单文件 EXE 任务栏图标（Pillow 解码 + Win32 `WM_SETICON` 双保险）；README 顶部已加入 2x HiDPI 脱敏主控制台预览图（`docs/images/dashboard-preview.png`）与用户反馈说明；每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 
