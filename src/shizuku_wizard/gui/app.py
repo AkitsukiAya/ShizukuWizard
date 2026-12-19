@@ -309,7 +309,18 @@ def _configure_app_font(app: QApplication) -> None:
     """Load bundled Sarasa Gothic SC (更纱黑体) first, then apply smooth anti-aliased rendering."""
     bundled = _load_bundled_fonts()
     installed = set(QFontDatabase.families())
-    chosen = bundled[0] if bundled else None
+    chosen: str | None = None
+    for candidate in (
+        "Sarasa Gothic SC",
+        "更纱黑体 SC",
+        "Sarasa UI SC",
+        "更纱黑体 UI SC",
+    ):
+        if candidate in bundled:
+            chosen = candidate
+            break
+    if chosen is None and bundled:
+        chosen = bundled[0]
     if chosen is None:
         for candidate in (
             "Sarasa Gothic SC",
