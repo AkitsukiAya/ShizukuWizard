@@ -27,9 +27,9 @@ from shizuku_wizard.ocr_runtime import OcrLine
 from shizuku_wizard.paths import Paths
 from shizuku_wizard.reading_task import GoalMode, ReadingGoal
 from shizuku_wizard.story_runner import (
+    MAX_RETAINED_RUN_DIRS,
     Observation,
     StoryAutomation,
-    cleanup_intermediate_run_pngs,
     prune_old_run_dirs,
 )
 
@@ -50,7 +50,8 @@ def test_required_setup_script_and_ocr_pipeline_exist() -> None:
     assert not (root / "scripts" / "launcher_stub.cs").exists()
 
 
-def test_disk_management_prunes_old_run_dirs_and_keeps_non_run_files() -> None:
+def test_disk_management_prunes_old_run_dirs_and_keeps_latest_20_intact() -> None:
+    assert MAX_RETAINED_RUN_DIRS == 20
     layout = _scratch_layout()
     runs_root = layout.work / "runs"
     runs_root.mkdir(parents=True, exist_ok=True)
@@ -61,43 +62,32 @@ def test_disk_management_prunes_old_run_dirs_and_keeps_non_run_files() -> None:
     custom_dir = runs_root / "custom-notes"
     custom_dir.mkdir()
 
-    # Create 20 timestamped run directories with strictly increasing mtimes
-    created: list[Path] = []
+    # Create 25 timestamped run directories with strictly increasing mtimes
     base_ts = time.time() - 1000
-    for i in range(20):
+    for i in range(25):
         d = runs_root / f"20261225-1200{i:02d}"
         d.mkdir()
         (d / "actions.jsonl").write_text("{}\n", encoding="utf-8")
+        (d / "0001-frame.png").write_bytes(b"png1")
+        (d / "0002-frame.png").write_bytes(b"png2")
         os.utime(d, (base_ts + i * 10, base_ts + i * 10))
-        created.append(d)
 
-    removed = prune_old_run_dirs(runs_root, keep_recent=15)
+    removed = prune_old_run_dirs(runs_root, keep_recent=MAX_RETAINED_RUN_DIRS)
     assert removed == 5
     remaining = sorted(p.name for p in runs_root.iterdir() if p.is_dir() and p.name.startswith("2026"))
-    assert len(remaining) == 15
+    assert len(remaining) == 20
     assert remaining[0] == "20261225-120005"
-    assert remaining[-1] == "20261225-120019"
+    assert remaining[-1] == "20261225-120024"
+    # Every retained directory must keep 100% of its internal files intact
+    for name in remaining:
+        d = runs_root / name
+        assert (d / "actions.jsonl").is_file()
+        assert len(list(d.glob("*.png"))) == 2
     assert live_log.is_file()
     assert custom_dir.is_dir()
 
 
-def test_disk_management_cleans_intermediate_pngs_on_clean_finish_only() -> None:
-    layout = _scratch_layout()
-    run_dir = layout.work / "runs" / "20261225-130000"
-    run_dir.mkdir(parents=True, exist_ok=True)
-    log_file = run_dir / "actions.jsonl"
-    log_file.write_text('{"event": "run-finished"}\n', encoding="utf-8")
-    for idx in range(1, 11):
-        (run_dir / f"{idx:04d}-step.png").write_bytes(b"fake-png")
-
-    removed = cleanup_intermediate_run_pngs(run_dir, keep_last=3)
-    assert removed == 7
-    remaining_pngs = sorted(p.name for p in run_dir.glob("*.png"))
-    assert remaining_pngs == ["0008-step.png", "0009-step.png", "0010-step.png"]
-    assert log_file.is_file()
-
-
-def test_story_runner_clean_run_prunes_pngs_while_error_run_preserves_all(monkeypatch) -> None:
+def test_story_runner_preserves_all_files_in_recent_runs_on_clean_and_error_exit(monkeypatch) -> None:
     layout = _scratch_layout()
     blank = Image.new("RGB", (1920, 1080), "white")
 
@@ -121,17 +111,17 @@ def test_story_runner_clean_run_prunes_pngs_while_error_run_preserves_all(monkey
                 OcrLine("ストーリー", 0.99, 1220, 960, 150, 40),
             ]
 
-    # 1) Clean finish -> intermediate PNGs pruned, only final 3 kept + actions.jsonl intact
+    # 1) Clean finish -> ALL PNGs and actions.jsonl preserved intact (zero internal deletion)
     auto_ok = StoryAutomation(layout, FakeClient(), ocr=HomeOcr(), manage_timeout=False)  # type: ignore[arg-type]
     for i in range(1, 8):
         auto_ok._save(blank, f"mid-{i}")
     monkeypatch.setattr(auto_ok, "apply_unread_filter_and_enter", lambda: False)
     outcome = auto_ok.run(ReadingGoal(mode=GoalMode.ALL))
     assert outcome.stop_reason == "no_available_content"
-    assert len(list(auto_ok.run_dir.glob("*.png"))) == 3
+    assert len(list(auto_ok.run_dir.glob("*.png"))) >= 8
     assert auto_ok.log_path.is_file()
 
-    # 2) Error stop -> ALL PNGs preserved untouched for debugging
+    # 2) Error stop -> ALL PNGs preserved untouched as well
     auto_err = StoryAutomation(layout, FakeClient(), ocr=HomeOcr(), manage_timeout=False)  # type: ignore[arg-type]
     for i in range(1, 8):
         auto_err._save(blank, f"err-{i}")

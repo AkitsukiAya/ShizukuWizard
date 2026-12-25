@@ -82,8 +82,7 @@ TRANSITION_GRACE_SECONDS = 35.0
 STUCK_SCREEN_TIMEOUT_SECONDS = 120.0
 STUCK_EARLY_PROBE_SECONDS = 25.0
 STUCK_FRAME_DIFF_THRESHOLD = 1.5
-MAX_RETAINED_RUN_DIRS = 15
-CLEAN_RUN_KEEP_FINAL_PNGS = 3
+MAX_RETAINED_RUN_DIRS = 20
 _RUN_DIR_NAME_RE = re.compile(r"^\d{8}-\d{6}(?:-\d+)?$")
 DIALOGUE_MATCH_INTERVAL_SECONDS = 6.0
 DIALOGUE_MATCH_FAST_INTERVAL_SECONDS = 1.5
@@ -295,24 +294,6 @@ def prune_old_run_dirs(runs_root: Path, *, keep_recent: int = MAX_RETAINED_RUN_D
     for old_dir in run_dirs[keep_recent:]:
         try:
             shutil.rmtree(old_dir, ignore_errors=True)
-            removed += 1
-        except OSError:
-            pass
-    return removed
-
-
-def cleanup_intermediate_run_pngs(run_dir: Path, *, keep_last: int = CLEAN_RUN_KEEP_FINAL_PNGS) -> int:
-    """Remove intermediate PNG screenshots from a cleanly finished run while preserving logs & final frames."""
-    if not run_dir.is_dir():
-        return 0
-    pngs = sorted(run_dir.glob("*.png"), key=lambda p: p.name)
-    if len(pngs) <= max(0, keep_last):
-        return 0
-    to_delete = pngs[:-keep_last] if keep_last > 0 else pngs
-    removed = 0
-    for png in to_delete:
-        try:
-            png.unlink(missing_ok=True)
             removed += 1
         except OSError:
             pass
@@ -3199,15 +3180,4 @@ class StoryAutomation:
                     if callable(sleep_fn) and sleep_fn():
                         outcome.slept_after_finish = True
                         self.log("post-run-sleep", stop_reason=outcome.stop_reason)
-                if outcome.stop_reason in {
-                    "goal_reached",
-                    "no_available_content",
-                    "user_stopped",
-                    "low_battery",
-                }:
-                    cleaned = cleanup_intermediate_run_pngs(
-                        self.run_dir, keep_last=CLEAN_RUN_KEEP_FINAL_PNGS
-                    )
-                    if cleaned > 0:
-                        self.log("run-pngs-pruned", removed=cleaned, kept=CLEAN_RUN_KEEP_FINAL_PNGS)
             prune_old_run_dirs(self.layout.work / "runs", keep_recent=MAX_RETAINED_RUN_DIRS)
