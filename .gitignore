@@ -26,7 +26,7 @@ resource/base/image/
 .env
 .env.*
 
-# Locally built native launcher binary (rebuilt via scripts/build_exe.py)
+# Locally built release binaries and PyInstaller outputs
 ShizukuWizard.exe
 dist/
 build/

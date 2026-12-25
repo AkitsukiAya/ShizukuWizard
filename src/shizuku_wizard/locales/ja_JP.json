@@ -44,7 +44,7 @@
       "item_ocr_title": "OCR モデル",
       "item_ocr_desc": "PP-OCRv6 small",
       "missing_alert": "不足している依存コンポーネントがあります。下のボタンをクリックして自動補完してください。",
-      "repair_failed_alert": "自動ダウンロードに失敗しました：{error}\n不足ファイルを手動でダウンロードし、以下のディレクトリに配置してください：\n1. ADB：Google Android Platform-Tools → tools/platform-tools/\n2. OCR：PP-OCRv6 small モデル → tools/ocr/\n配置後、「依存関係を補完」をクリックして再確認してください。",
+      "repair_failed_alert": "自動ダウンロードに失敗しました：{error}\n不足ファイルを手動でダウンロードし、以下のディレクトリに配置してください：\n1. ADB：Google Android Platform-Tools → .tools/platform-tools/\n2. OCR：PP-OCRv6 small モデル → resource/base/model/ocr/v6_small/\n配置後、「依存関係を補完」をクリックして再確認してください。",
       "repair_btn": "依存関係を補完",
       "back_btn": "← 戻る",
       "next_btn": "次へ：デバイスの選択・登録 →"
@@ -207,7 +207,8 @@
     "env_desc_missing": "一部の依存コンポーネントが未準備です",
     "env_check_btn": "環境チェック",
     "env_check_ok_toast": "環境チェック完了：ADB と OCR は正常です",
-    "env_check_warn_toast": "一部のツールが不足しています"
+    "env_check_warn_toast": "一部のツールが不足しています",
+    "version_label": "現在のバージョン：v{version}"
   },
   "dialog": {
     "register": {
@@ -235,7 +236,9 @@
       "name_label": "デバイス名",
       "delete_btn": "デバイスを削除",
       "save_btn": "変更を保存",
-      "keep_one_warn": "登録済みデバイスは少なくとも1台残す必要があります"
+      "keep_one_warn": "登録済みデバイスは少なくとも1台残す必要があります",
+      "cannot_delete_active_warn": "このインスタンスで使用中のデバイスは削除できません。先に安全終了してください",
+      "duplicate_name_warn": "同名のデバイス「{name}」が既に存在します。別の名前を入力してください"
     },
     "exit": {
       "title": "ShizukuWizard を安全終了",
@@ -503,5 +506,18 @@
     "err_read_unverified_status": "閲覧結果が未確認ステータス {status} を返しました。参照：{path}",
     "err_continuous_missing_plan": "連続閲覧後の再入場スキャン結果が不足しています",
     "err_user_stop_skip_failed": "話数一覧への復帰を確認できませんでした"
+  },
+  "device": {
+    "err_no_adb": "ADB 実行ファイルが見つかりません。ウィザードで自動ダウンロードするか scripts/setup_tools.ps1 を実行してください",
+    "err_adb_timeout": "ADB コマンドがタイムアウトしました：{args}",
+    "err_adb_launch": "ADB を起動できません：{error}",
+    "err_no_serial": "デバイスアドレスが指定されていません",
+    "err_not_connected": "端末 {serial} が未接続または未認証です：{detail}。ワイヤレスデバッグが有効で、PC と同じ Wi-Fi に接続されているか確認してください。",
+    "reconnect_retry": "[ADB 再接続リトライ {attempt}/{total}] {action}に失敗しました。{delay} 秒後に {serial} へ再接続します……",
+    "err_reconnect_exhausted": "{action}が連続失敗しました（{count} 回再接続試行済み）：{error}。端末の Wi-Fi / ワイヤレスデバッグ接続を確認してください。",
+    "action_screenshot": "スクリーンショット取得",
+    "action_input": "タッチ操作送信",
+    "lock_pid_hint": "（プロセス PID={pid}）",
+    "err_already_running": "別の閲覧タスクが既に実行中{pid_hint}のため、同時操作を防ぐために起動を中止しました。"
   }
 }

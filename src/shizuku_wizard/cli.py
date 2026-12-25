@@ -235,12 +235,25 @@ def _resolve_wireless_address(layout: Paths, explicit: str | None) -> str:
     if len(addresses) == 1:
         print(f"自动发现手机无线调试地址：{addresses[0]}")
         return addresses[0]
-    if not addresses:
-        raise RuntimeError(
-            "没有自动发现无线调试设备。请先在手机上打开“无线调试”，"
-            "或运行 `device list`；也可以用 --address IP:端口 指定地址。"
-        )
-    raise RuntimeError("发现多个无线调试地址，请用 --address 指定：" + "、".join(addresses))
+    if len(addresses) > 1:
+        raise RuntimeError("发现多个无线调试地址，请用 --address 指定：" + "、".join(addresses))
+
+    adb_path = find_adb(layout)
+    if adb_path is not None:
+        try:
+            usb_online = [d.serial for d in list_adb_devices(adb_path) if d.state == "device"]
+        except AdbError:
+            usb_online = []
+        if len(usb_online) == 1:
+            print(f"自动发现已授权 ADB 设备：{usb_online[0]}")
+            return usb_online[0]
+        if len(usb_online) > 1:
+            raise RuntimeError("发现多台已连接 ADB 设备，请用 --address 指定：" + "、".join(usb_online))
+
+    raise RuntimeError(
+        "没有自动发现无线或 USB 调试设备。请先在手机上打开“无线调试”或连接 USB 数据线，"
+        "或运行 `device list`；也可以用 --address 指定设备。"
+    )
 
 
 def _cmd_run(layout: Paths, args: argparse.Namespace) -> int:
@@ -315,7 +328,14 @@ def _cmd_run(layout: Paths, args: argparse.Namespace) -> int:
         # Tests and embedding callers may run off the main thread.
         pass
     try:
-        safe_lock_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", address)
+        dev_id_env = os.environ.get("SHIZUKU_WIZARD_DEVICE_ID", "").strip()
+        safe_dev_tag = re.sub(r"[^A-Za-z0-9_.-]+", "_", dev_id_env).strip("_") if dev_id_env else ""
+        safe_lock_id = safe_dev_tag or re.sub(r"[^A-Za-z0-9_.-]+", "_", address)
+        scoped_task_path = (
+            layout.work / f"reading_task_{safe_dev_tag}.json"
+            if safe_dev_tag
+            else None
+        )
         with SingleInstanceLock(layout.work / f"runner_{safe_lock_id}.lock"):
             automation = StoryAutomation(
                 layout,
@@ -324,6 +344,7 @@ def _cmd_run(layout: Paths, args: argparse.Namespace) -> int:
                 max_minutes=args.max_minutes,
                 stop_file=Path(args.stop_file).expanduser() if args.stop_file else None,
                 manual_stop=manual_stop,
+                task_path=scoped_task_path,
                 bark_key=bark_key,
                 dim_screen=bool(args.dim_screen),
                 manage_timeout=not bool(args.managed_timeout),

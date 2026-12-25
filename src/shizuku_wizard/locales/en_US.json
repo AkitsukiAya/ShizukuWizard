@@ -44,7 +44,7 @@
       "item_ocr_title": "OCR Model",
       "item_ocr_desc": "PP-OCRv6 small",
       "missing_alert": "Some required dependencies are missing. Click below to download them automatically.",
-      "repair_failed_alert": "Automatic download failed: {error}\nYou can manually download the missing files and place them in the app folder:\n1. ADB: Google Android Platform-Tools → tools/platform-tools/\n2. OCR: PP-OCRv6 small model → tools/ocr/\nThen click \"Install Dependencies\" to re-verify.",
+      "repair_failed_alert": "Automatic download failed: {error}\nYou can manually download the missing files and place them in the app folder:\n1. ADB: Google Android Platform-Tools → .tools/platform-tools/\n2. OCR: PP-OCRv6 small model → resource/base/model/ocr/v6_small/\nThen click \"Install Dependencies\" to re-verify.",
       "repair_btn": "Install Dependencies",
       "back_btn": "← Back",
       "next_btn": "Next: Select or Register Device →"
@@ -207,7 +207,8 @@
     "env_desc_missing": "Some dependencies are not ready",
     "env_check_btn": "Check Now",
     "env_check_ok_toast": "Environment check passed: ADB and OCR are ready",
-    "env_check_warn_toast": "Some tools are missing"
+    "env_check_warn_toast": "Some tools are missing",
+    "version_label": "Version: v{version}"
   },
   "dialog": {
     "register": {
@@ -235,7 +236,9 @@
       "name_label": "Device Name",
       "delete_btn": "Delete Device",
       "save_btn": "Save Changes",
-      "keep_one_warn": "At least one registered device must be kept"
+      "keep_one_warn": "At least one registered device must be kept",
+      "cannot_delete_active_warn": "This device is currently locked by this instance. Please safely exit before deleting it",
+      "duplicate_name_warn": "Another device is already named \"{name}\". Please choose a different name"
     },
     "exit": {
       "title": "Safely Exit ShizukuWizard",
@@ -503,5 +506,18 @@
     "err_read_unverified_status": "Reading returned unverified status {status}. See: {path}",
     "err_continuous_missing_plan": "Missing re-entry inventory plan after continuous read",
     "err_user_stop_skip_failed": "Could not confirm return to chapter list"
+  },
+  "device": {
+    "err_no_adb": "ADB executable not found. Please download it in the wizard or run scripts/setup_tools.ps1",
+    "err_adb_timeout": "ADB command timed out: {args}",
+    "err_adb_launch": "Failed to launch ADB: {error}",
+    "err_no_serial": "No device address specified",
+    "err_not_connected": "Device {serial} is not connected or not authorized: {detail}. Please verify Wireless Debugging is enabled on the same Wi-Fi.",
+    "reconnect_retry": "[ADB Reconnect {attempt}/{total}] {action} failed; retrying {serial} in {delay}s…",
+    "err_reconnect_exhausted": "{action} failed repeatedly (after {count} reconnect attempts): {error}. Please check Wi-Fi / Wireless Debugging on your phone.",
+    "action_screenshot": "Screenshot capture",
+    "action_input": "Touch input",
+    "lock_pid_hint": " (PID={pid})",
+    "err_already_running": "Another reading task is already running{pid_hint}; launch canceled to avoid concurrent taps on the same phone."
   }
 }

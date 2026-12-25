@@ -693,8 +693,7 @@ class WizardView(QWidget):
 
         if len(avail) == 1:
             only = avail[0]
-            self._backend.registry.active = only.name
-            self._backend.registry.save(self._backend.layout.work)
+            self._backend.set_session_active_device(only.name)
             self._scan_info_lbl.setText(t("wizard.step3.single_locked_hint"))
             self._scan_info_box.show()
             card = _DevicePickCard(only, True, locked=True)
@@ -708,8 +707,7 @@ class WizardView(QWidget):
         active = self._backend.active_device()
         avail_names = {d.name for d in avail}
         if active is None or active.name not in avail_names:
-            self._backend.registry.active = avail[0].name
-            self._backend.registry.save(self._backend.layout.work)
+            self._backend.set_session_active_device(avail[0].name)
             active = avail[0]
 
         self._scan_info_lbl.setText(t("wizard.step3.multi_select_hint", count=len(avail)))
@@ -728,12 +726,16 @@ class WizardView(QWidget):
         target = next((d for d in self._backend.list_devices() if d.name == name), None)
         if target is None or self._backend.is_device_occupied_by_other(target.device_id):
             return
-        self._backend.registry.active = name
-        self._backend.registry.save(self._backend.layout.work)
+        self._backend.set_session_active_device(name)
         if self._last_scan is not None:
             self._render_scanned_devices(self._last_scan)
         else:
             self.refresh_devices()
+
+    def cleanup(self) -> None:
+        for worker in (self._env_worker, self._repair_worker, self._scan_worker, self._enter_worker):
+            if worker is not None and worker.isRunning():
+                worker.wait(500)
 
     def _open_register(self) -> None:
         dlg = RegisterDeviceDialog(self._backend, self._palette, self)

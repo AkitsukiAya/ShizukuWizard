@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from typing import IO
 
+from .i18n import t
+
 
 class InstanceAlreadyRunningError(RuntimeError):
     """Another shizuku-wizard run process already holds the lock."""
@@ -26,10 +28,8 @@ class SingleInstanceLock:
         except OSError as exc:
             existing_pid = self._read_pid(fh)
             fh.close()
-            pid_hint = f"（进程 PID={existing_pid}）" if existing_pid else ""
-            raise InstanceAlreadyRunningError(
-                f"检测到已有另一个阅读任务正在运行{pid_hint}，已取消本次启动，避免同时点击同一台手机。"
-            ) from exc
+            pid_hint = t("device.lock_pid_hint", pid=existing_pid) if existing_pid else ""
+            raise InstanceAlreadyRunningError(t("device.err_already_running", pid_hint=pid_hint)) from exc
         fh.seek(0)
         fh.truncate()
         fh.write(f"{os.getpid()}\n")

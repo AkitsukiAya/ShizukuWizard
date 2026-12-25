@@ -1,0 +1,9 @@
+{
+  "SelfTestOcr": {
+    "recognition": "OCR",
+    "expected": ["第1話"],
+    "threshold": 0.3,
+    "model": "v6_small",
+    "action": "DoNothing"
+  }
+}

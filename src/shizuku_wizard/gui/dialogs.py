@@ -363,7 +363,7 @@ class RegisterDeviceDialog(QDialog):
             )
             self._dup_label.show()
             return
-        self.registered_device = dev
+        self.registered_device = self._backend.registry.find_by_device_id(dev.device_id) or dev
         self.accept()
 
 
@@ -466,8 +466,21 @@ class EditDeviceDialog(QDialog):
         lay.addWidget(sw, 0, Qt.AlignmentFlag.AlignVCenter)
         return row
 
+    def _show_warn(self, message: str) -> None:
+        self._warn_lbl.setText(message)
+        self._warn_lbl.setWordWrap(True)
+        self._warn_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self._warn_lbl.show()
+        if self.layout() is not None:
+            self.layout().activate()
+        self.adjustSize()
+        QTimer.singleShot(0, self.adjustSize)
+
     def _on_save(self) -> None:
         new_name = self._name_input.text().strip() or self._device.name
+        if self._backend.registry.has_name_conflict(new_name, exclude_device_id=self._device.device_id):
+            self._show_warn(t("dialog.edit.duplicate_name_warn", name=new_name))
+            return
         self._backend.update_device(
             self._device.name,
             new_name=new_name,
@@ -477,17 +490,18 @@ class EditDeviceDialog(QDialog):
         self.accept()
 
     def _on_delete(self) -> None:
-        if len(self._backend.list_devices()) <= 1:
-            self._warn_lbl.setText(t("dialog.edit.keep_one_warn"))
-            self._warn_lbl.setWordWrap(True)
-            self._warn_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-            self._warn_lbl.show()
-            if self.layout() is not None:
-                self.layout().activate()
-            self.adjustSize()
-            QTimer.singleShot(0, self.adjustSize)
+        active = self._backend.active_device()
+        if self._device.device_id == self._backend.occupied_device_id or (
+            self._backend.is_running and active is not None and active.device_id == self._device.device_id
+        ):
+            self._show_warn(t("dialog.edit.cannot_delete_active_warn"))
             return
-        self._backend.remove_device(self._device.name)
+        if len(self._backend.list_devices()) <= 1:
+            self._show_warn(t("dialog.edit.keep_one_warn"))
+            return
+        if not self._backend.remove_device(self._device.name):
+            self._show_warn(t("dialog.edit.cannot_delete_active_warn"))
+            return
         self.deleted = True
         self.accept()
 
@@ -506,6 +520,10 @@ class _ExitWorker(QThread):
         except Exception:  # noqa: BLE001
             pass
         self.step1_done.emit()
+        try:
+            self._backend.release_device_occupancy()
+        except Exception:  # noqa: BLE001
+            pass
         self.msleep(180)
         self.all_done.emit()
 

@@ -39,9 +39,7 @@ jobs:
       - name: Smoke-test standalone executable
         shell: pwsh
         run: |
-          $out = & .\dist\ShizukuWizard.exe --cli doctor 2>&1
-          Write-Host ($out -join "`n")
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import subprocess, sys; r = subprocess.run([r'dist\ShizukuWizard.exe', '--cli', 'doctor'], capture_output=True, text=True, encoding='utf-8', errors='replace'); print(r.stdout); sys.stderr.write(r.stderr); sys.exit(r.returncode)"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4

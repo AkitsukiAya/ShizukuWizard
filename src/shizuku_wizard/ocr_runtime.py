@@ -6,6 +6,7 @@ that only holds a still image. It never talks to a phone and sends no input.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -81,6 +82,8 @@ class OcrEngine:
         self._np = np
         self._base_controller = CustomController
         self._taskers = Tasker
+        self._lock = threading.Lock()
+        self._current_frame: Any = None
         self.layout.make_runtime_dirs()
         try:
             Tasker.set_log_dir(str(layout.log_dir))
@@ -93,15 +96,9 @@ class OcrEngine:
             detail = self.resource.get_load_detail(job.job_id)
             raise OcrRuntimeError(f"OCR 资源加载失败：{detail!r}")
 
-    def recognize(self, image: Image.Image) -> list[OcrLine]:
-        if image.mode != "RGB":
-            image = image.convert("RGB")
-        width, height = image.size
-        frame = self._np.asarray(image)[:, :, ::-1].copy()
-        base = self._base_controller
-        tasker_cls = self._taskers
+        engine_ref = self
 
-        class StillController(base):  # type: ignore[misc, valid-type]
+        class _ReusableStillController(CustomController):  # type: ignore[misc, valid-type]
             def connect(self) -> bool:
                 return True
 
@@ -115,7 +112,7 @@ class OcrEngine:
                 return False
 
             def screencap(self) -> Any:
-                return frame
+                return engine_ref._current_frame
 
             def click(self, x: int, y: int) -> bool:
                 return False
@@ -144,40 +141,50 @@ class OcrEngine:
             def key_up(self, keycode: int) -> bool:
                 return False
 
-        try:
-            controller = StillController()
-            if not controller.set_screenshot_use_raw_size(True):
-                raise OcrRuntimeError("无法要求 OCR 控制器使用原始截图尺寸")
-            controller.post_connection().wait()
-            if not self.resource.override_pipeline(
-                {"SelfTestOcr": {"roi": [0, 0, width, height], "expected": [], "threshold": 0.3}}
-            ):
-                raise OcrRuntimeError("无法设置全屏 OCR 区域")
-            tasker = tasker_cls()
-            if not tasker.bind(self.resource, controller):
-                raise OcrRuntimeError("无法绑定本地 OCR 控制器")
-            detail = tasker.post_task("SelfTestOcr").wait().get()
-            if detail is None:
-                raise OcrRuntimeError("OCR 没有返回结果")
-            if not detail.nodes:
-                # A legitimate game transition (white/black/loading frame)
-                # can contain no OCR-detectable text. "No text on this frame"
-                # is data, not a runtime failure; callers can keep observing.
-                return []
-            recognition = detail.nodes[0].recognition
-            if recognition is None:
-                return []
-            lines: list[OcrLine] = []
-            for item in recognition.all_results:
-                x, y, box_w, box_h = (int(v) for v in item.box)
-                text = str(item.text).strip()
-                if text:
-                    lines.append(OcrLine(text=text, score=float(item.score), x=x, y=y, w=box_w, h=box_h))
-            return lines
-        except OcrRuntimeError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - wrap native OCR failures clearly
-            raise OcrRuntimeError(f"OCR 识别失败：{type(exc).__name__}: {exc}") from exc
+        self._controller = _ReusableStillController()
+        if not self._controller.set_screenshot_use_raw_size(True):
+            raise OcrRuntimeError("无法要求 OCR 控制器使用原始截图尺寸")
+        self._controller.post_connection().wait()
+        self._tasker = Tasker()
+        if not self._tasker.bind(self.resource, self._controller):
+            raise OcrRuntimeError("无法绑定本地 OCR 控制器")
+
+    def recognize(self, image: Image.Image) -> list[OcrLine]:
+        if image.mode != "RGB":
+            image = image.convert("RGB")
+        width, height = image.size
+        frame = self._np.asarray(image)[:, :, ::-1].copy()
+        with self._lock:
+            try:
+                self._current_frame = frame
+                if not self.resource.override_pipeline(
+                    {"SelfTestOcr": {"roi": [0, 0, width, height], "expected": [], "threshold": 0.3}}
+                ):
+                    raise OcrRuntimeError("无法设置全屏 OCR 区域")
+                detail = self._tasker.post_task("SelfTestOcr").wait().get()
+                if detail is None:
+                    raise OcrRuntimeError("OCR 没有返回结果")
+                if not detail.nodes:
+                    # A legitimate game transition (white/black/loading frame)
+                    # can contain no OCR-detectable text. "No text on this frame"
+                    # is data, not a runtime failure; callers can keep observing.
+                    return []
+                recognition = detail.nodes[0].recognition
+                if recognition is None:
+                    return []
+                lines: list[OcrLine] = []
+                for item in recognition.all_results:
+                    x, y, box_w, box_h = (int(v) for v in item.box)
+                    text = str(item.text).strip()
+                    if text:
+                        lines.append(OcrLine(text=text, score=float(item.score), x=x, y=y, w=box_w, h=box_h))
+                return lines
+            except OcrRuntimeError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - wrap native OCR failures clearly
+                raise OcrRuntimeError(f"OCR 识别失败：{type(exc).__name__}: {exc}") from exc
+            finally:
+                self._current_frame = None
 
 
 def recognize_file(layout: Paths, path: str | Path) -> list[OcrLine]:

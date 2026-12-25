@@ -18,6 +18,7 @@ from typing import Any
 from PIL import Image
 
 from .adb import AdbError, find_adb, parse_adb_devices
+from .i18n import t
 from .paths import Paths
 
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -64,7 +65,7 @@ class AdbClient:
     ) -> None:
         adb_path = find_adb(layout)
         if adb_path is None:
-            raise DeviceError("找不到 ADB 可执行文件，请在引导向导中一键下载或运行 scripts/setup_tools.ps1")
+            raise DeviceError(t("device.err_no_adb"))
         self.layout = layout
         self.adb_path: Path = adb_path
         self.serial = serial.strip()
@@ -86,9 +87,9 @@ class AdbClient:
                 creationflags=_CREATE_NO_WINDOW,
             )
         except subprocess.TimeoutExpired as exc:
-            raise DeviceError(f"ADB 命令超时：{args[:3]}") from exc
+            raise DeviceError(t("device.err_adb_timeout", args=args[:3])) from exc
         except OSError as exc:
-            raise DeviceError(f"无法启动 ADB：{exc}") from exc
+            raise DeviceError(t("device.err_adb_launch", error=exc)) from exc
 
     def _host(self, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess[bytes]:
         return self._run(args, timeout=timeout)
@@ -99,7 +100,7 @@ class AdbClient:
     def start(self) -> None:
         """Start the local ADB daemon and require exactly the chosen device."""
         if not self.serial:
-            raise DeviceError("没有指定设备地址")
+            raise DeviceError(t("device.err_no_serial"))
         self._host("start-server")
         state = self._device("get-state")
         if state.returncode != 0 or state.stdout.decode("utf-8", "replace").strip() != "device":
@@ -111,10 +112,7 @@ class AdbClient:
         stderr = state.stderr.decode("utf-8", "replace").strip()
         if state.returncode != 0 or state.stdout.decode("utf-8", "replace").strip() != "device":
             detail = stderr or self._list_devices_text()
-            raise DeviceError(
-                f"手机 {self.serial} 尚未连接或未授权：{detail}。"
-                "请确认手机已打开“无线调试”，并保持与电脑同一 WiFi。"
-            )
+            raise DeviceError(t("device.err_not_connected", serial=self.serial, detail=detail))
 
     def _list_devices_text(self) -> str:
         out = self._host("devices", "-l").stdout.decode("utf-8", "replace")
@@ -155,8 +153,14 @@ class AdbClient:
                     break
                 delay = self.reconnect_backoffs[attempt]
                 print(
-                    f"[ADB 断线重试 {attempt + 1}/{len(self.reconnect_backoffs)}] "
-                    f"{action_name}失败，{delay:.0f} 秒后尝试重连 {self.serial}……",
+                    t(
+                        "device.reconnect_retry",
+                        attempt=attempt + 1,
+                        total=len(self.reconnect_backoffs),
+                        action=action_name,
+                        delay=f"{delay:.0f}",
+                        serial=self.serial,
+                    ),
                     flush=True,
                 )
                 if delay > 0:
@@ -164,8 +168,12 @@ class AdbClient:
                 self.reconnect()
         assert last_exc is not None
         raise DeviceError(
-            f"{action_name}连续失败（已尝试重连 {len(self.reconnect_backoffs)} 次）：{last_exc}。"
-            "请检查手机 Wi-Fi / 无线调试是否断开。"
+            t(
+                "device.err_reconnect_exhausted",
+                action=action_name,
+                count=len(self.reconnect_backoffs),
+                error=last_exc,
+            )
         ) from last_exc
 
     def is_package_installed(self, package: str) -> bool:
@@ -208,7 +216,7 @@ class AdbClient:
                 raise DeviceError(f"手机返回的截图不是有效图片：{exc}") from exc
             return image
 
-        return self._run_with_reconnect("手机截屏", _once)
+        return self._run_with_reconnect(t("device.action_screenshot"), _once)
 
     def _wait_input_gap(self) -> None:
         elapsed = time.monotonic() - self._last_input
@@ -227,7 +235,7 @@ class AdbClient:
             if result.returncode != 0:
                 raise DeviceError(result.stderr.decode("utf-8", "replace").strip() or "输入命令失败")
 
-        self._run_with_reconnect("手机触摸输入", _once)
+        self._run_with_reconnect(t("device.action_input"), _once)
 
     def tap(self, x: int, y: int) -> None:
         self._input(("tap", str(int(x)), str(int(y))))

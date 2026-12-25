@@ -44,7 +44,7 @@
       "item_ocr_title": "OCR 模型",
       "item_ocr_desc": "PP-OCRv6 small",
       "missing_alert": "部分依赖缺失，点击下方按钮自动补全。",
-      "repair_failed_alert": "自动下载失败：{error}\n您可以手动下载缺失文件并放到程序目录：\n1. ADB：Google Android Platform-Tools → tools/platform-tools/\n2. OCR：PP-OCRv6 small 模型 → tools/ocr/\n放置完成后点击「补全依赖」重新校验。",
+      "repair_failed_alert": "自动下载失败：{error}\n您可以手动下载缺失文件并放到程序目录：\n1. ADB：Google Android Platform-Tools → .tools/platform-tools/\n2. OCR：PP-OCRv6 small 模型 → resource/base/model/ocr/v6_small/\n放置完成后点击「补全依赖」重新校验。",
       "repair_btn": "补全依赖",
       "back_btn": "← 上一步",
       "next_btn": "下一步：选择或注册设备 →"
@@ -207,7 +207,8 @@
     "env_desc_missing": "部分依赖未就绪",
     "env_check_btn": "检查环境",
     "env_check_ok_toast": "环境体检通过：ADB 与 OCR 正常",
-    "env_check_warn_toast": "部分工具缺失"
+    "env_check_warn_toast": "部分工具缺失",
+    "version_label": "当前版本：v{version}"
   },
   "dialog": {
     "register": {
@@ -235,7 +236,9 @@
       "name_label": "设备名称",
       "delete_btn": "删除设备",
       "save_btn": "保存修改",
-      "keep_one_warn": "至少保留一台已注册设备"
+      "keep_one_warn": "至少保留一台已注册设备",
+      "cannot_delete_active_warn": "当前实例正在使用该设备，请先安全退出后再删除",
+      "duplicate_name_warn": "已存在同名设备「{name}」，请换一个备注名称"
     },
     "exit": {
       "title": "安全退出 ShizukuWizard",
@@ -281,7 +284,7 @@
     "chapter_confirmed_continuous_range": "已确认连续读完第 {start}～{end} 话",
     "chapter_confirmed_continuous_single": "已确认读完第 {chapter} 话",
     "event_confirmed_chapters": "已完整读完活动「{title}」（本次累计：{chapters} 个章节，完整完成 {events} 个活动，不完整完成 {partial} 个活动）",
-    "event_confirmed_default": "已完整读完活动「{title}",
+    "event_confirmed_default": "已完整读完活动「{title}」",
     "event_fallback_title": "1 个活动",
     "reset_recovery_start": "检测到跨天/返回标题，正在自动重新登录……",
     "reset_recovery_reached_home": "跨天自动重登完成，已回到游戏主页，继续任务。",
@@ -385,7 +388,7 @@
     "run_not_home_line": "注意：未确认回到游戏主页，请查看设备画面。",
     "run_sleep_line": "结束：已自动返回桌面并锁屏。",
     "run_sent": "[通知] 已通过 Bark 播报本次阅读成果。",
-    "run_failed": "[通知] Bark 成果播报失败）：{detail}"
+    "run_failed": "[通知] Bark 成果播报失败：{detail}"
   },
   "guard": {
     "unknown": "未知",
@@ -503,5 +506,18 @@
     "err_read_unverified_status": "阅读返回了无法确认的状态 {status}。参见：{path}",
     "err_continuous_missing_plan": "连续阅读后缺少重新进入活动的盘点结果",
     "err_user_stop_skip_failed": "未确认回到章节列表"
+  },
+  "device": {
+    "err_no_adb": "找不到 ADB 可执行文件，请在引导向导中一键下载或运行 scripts/setup_tools.ps1",
+    "err_adb_timeout": "ADB 命令超时：{args}",
+    "err_adb_launch": "无法启动 ADB：{error}",
+    "err_no_serial": "没有指定设备地址",
+    "err_not_connected": "手机 {serial} 尚未连接或未授权：{detail}。请确认手机已打开“无线调试”，并保持与电脑同一 WiFi。",
+    "reconnect_retry": "[ADB 断线重试 {attempt}/{total}] {action}失败，{delay} 秒后尝试重连 {serial}……",
+    "err_reconnect_exhausted": "{action}连续失败（已尝试重连 {count} 次）：{error}。请检查手机 Wi-Fi / 无线调试是否断开。",
+    "action_screenshot": "手机截屏",
+    "action_input": "手机触摸输入",
+    "lock_pid_hint": "（进程 PID={pid}）",
+    "err_already_running": "检测到已有另一个阅读任务正在运行{pid_hint}，已取消本次启动，避免同时点击同一台手机。"
   }
 }

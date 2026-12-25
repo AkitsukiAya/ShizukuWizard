@@ -297,7 +297,7 @@ def download_wheels(official_first: bool, force: bool) -> None:
     else:
         raise RuntimeError(
             "pip download failed from both the mirror and official PyPI. "
-            "Check the network and run download_tools.bat again."
+            "Check the network and run scripts/download_tools.py again."
         )
     whls = list(WHEELS.glob("*.whl"))
     print(f"[ok  ] wheels: {len(whls)} wheel files in .tools/wheels")
@@ -343,7 +343,7 @@ def main() -> int:
     print("\n" + "=" * 64)
     if failed:
         print("Download incomplete: " + ", ".join(failed))
-        print("Fix the network problem and run this bat again; completed files are skipped/resumed.")
+        print("Fix the network problem and run scripts/setup_tools.ps1 again; completed files are skipped/resumed.")
         print("Wheels use the Tsinghua mirror first and fall back to official PyPI automatically.")
         return 1
     print("All downloads completed. Nothing was installed and no device was touched.")

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from shizuku_wizard import __version__
 from shizuku_wizard.backend import AppBackend, DeviceTelemetry, RunEvent, RunRequest, SavedDevice
 from shizuku_wizard.gui.dialogs import (
     EditDeviceDialog,
@@ -338,7 +339,7 @@ class MainView(QWidget):
 
         self._selected_mode = "all"
         self._target_count = 3
-        self._min_battery = 15
+        self._min_battery = self._backend.get_min_battery_percent(15)
         self._is_high_temp = False
         self._high_temp_alerted = False
         self._high_temp_dismissed = False
@@ -431,7 +432,7 @@ class MainView(QWidget):
         b_col.setSpacing(1)
         b_title = QLabel(t("app.name"))
         b_title.setStyleSheet("font-size: 14.5px; font-weight: 700;")
-        b_sub = QLabel(t("app.subtitle"))
+        b_sub = QLabel(f"{t('app.subtitle')} · v{__version__}")
         b_sub.setProperty("role", "muted")
         b_sub.setStyleSheet("font-size: 10.5px;")
         b_col.addWidget(b_title)
@@ -863,6 +864,7 @@ class MainView(QWidget):
         self._log_terminal = QPlainTextEdit()
         self._log_terminal.setObjectName("LogTerminal")
         self._log_terminal.setReadOnly(True)
+        self._log_terminal.setMaximumBlockCount(2000)
         cl.addWidget(self._log_terminal, 1)
 
         lay.addWidget(card, 1)
@@ -964,7 +966,8 @@ class MainView(QWidget):
         slider_row = QHBoxLayout()
         s_col = QVBoxLayout()
         s_col.setSpacing(2)
-        self._batt_thresh_lbl = QLabel(t("settings.battery_slider_label", value="15%"))
+        init_batt_txt = t("settings.battery_slider_off") if self._min_battery == 0 else f"{self._min_battery}%"
+        self._batt_thresh_lbl = QLabel(t("settings.battery_slider_label", value=init_batt_txt))
         self._batt_thresh_lbl.setStyleSheet("font-size: 13.5px; font-weight: 700;")
         s_desc = QLabel(t("settings.battery_slider_desc"))
         s_desc.setProperty("role", "muted")
@@ -975,7 +978,7 @@ class MainView(QWidget):
         self._batt_slider.setRange(0, 40)
         self._batt_slider.setSingleStep(5)
         self._batt_slider.setPageStep(5)
-        self._batt_slider.setValue(15)
+        self._batt_slider.setValue(self._min_battery)
         self._batt_slider.setFixedWidth(120)
         self._batt_slider.valueChanged.connect(self._on_battery_slider)
         slider_row.addLayout(s_col, 1)
@@ -990,8 +993,12 @@ class MainView(QWidget):
         self._env_status_lbl = QLabel()
         self._env_status_lbl.setProperty("role", "muted")
         self._env_status_lbl.setStyleSheet("font-size: 11.5px;")
+        e_ver = QLabel(t("settings.version_label", version=__version__))
+        e_ver.setProperty("role", "muted")
+        e_ver.setStyleSheet("font-size: 11.5px;")
         e_col.addWidget(et)
         e_col.addWidget(self._env_status_lbl)
+        e_col.addWidget(e_ver)
         chk_btn = QPushButton(t("settings.env_check_btn"))
         chk_btn.setProperty("btn", "tonal")
         chk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1073,6 +1080,9 @@ class MainView(QWidget):
         if self._unsub is not None:
             self._unsub()
             self._unsub = None
+        for worker in (self._tel_worker, self._bark_worker, self._temp_bark_worker):
+            if worker is not None and worker.isRunning():
+                worker.wait(500)
 
     @property
     def current_page_index(self) -> int:
@@ -1452,9 +1462,16 @@ class MainView(QWidget):
         msg.setStyleSheet("font-size: 12px;")
         il.addWidget(ts, 0, Qt.AlignmentFlag.AlignTop)
         il.addWidget(msg, 1)
-        # Insert right before trailing stretch and force-scroll to newest entry
+        # Insert right before trailing stretch and cap total feed cards to keep UI snappy
         self._feed_auto_scroll = True
         self._feed_lay.insertWidget(max(0, self._feed_lay.count() - 1), item)
+        while self._feed_lay.count() - 2 > 80:
+            old_item = self._feed_lay.takeAt(1)
+            old_w = old_item.widget() if old_item is not None else None
+            if old_w is not None:
+                old_w.hide()
+                old_w.setParent(None)
+                old_w.deleteLater()
         self._feed_host.updateGeometry()
         self._feed_lay.activate()
         self._last_feed_item = item
@@ -1588,8 +1605,8 @@ class MainView(QWidget):
         self._bark_worker.start()
 
     def _on_battery_slider(self, val: int) -> None:
-        self._min_battery = val
-        txt = t("settings.battery_slider_off") if val == 0 else f"{val}%"
+        self._min_battery = self._backend.set_min_battery_percent(val)
+        txt = t("settings.battery_slider_off") if self._min_battery == 0 else f"{self._min_battery}%"
         self._batt_thresh_lbl.setText(t("settings.battery_slider_label", value=txt))
 
     def _refresh_env_label(self) -> None:

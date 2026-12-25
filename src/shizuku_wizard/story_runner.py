@@ -12,6 +12,7 @@ import atexit
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import unicodedata
@@ -79,7 +80,11 @@ READ_INTERVAL = 0.50
 # 35s grace covers long dark cutscenes and slow Memories openings without slowing down ends.
 TRANSITION_GRACE_SECONDS = 35.0
 STUCK_SCREEN_TIMEOUT_SECONDS = 120.0
+STUCK_EARLY_PROBE_SECONDS = 25.0
 STUCK_FRAME_DIFF_THRESHOLD = 1.5
+MAX_RETAINED_RUN_DIRS = 15
+CLEAN_RUN_KEEP_FINAL_PNGS = 3
+_RUN_DIR_NAME_RE = re.compile(r"^\d{8}-\d{6}(?:-\d+)?$")
 DIALOGUE_MATCH_INTERVAL_SECONDS = 6.0
 DIALOGUE_MATCH_FAST_INTERVAL_SECONDS = 1.5
 MAX_LIST_SCAN_PAGES = 24
@@ -267,6 +272,51 @@ class RunOutcome:
 def _frame_fingerprint(image: Image.Image) -> bytes:
     """Compact 64x36 grayscale fingerprint for fast stuck-screen detection."""
     return image.convert("L").resize((64, 36), Image.Resampling.BILINEAR).tobytes()
+
+
+def _left_column_fingerprint(image: Image.Image) -> bytes:
+    """Compact grayscale fingerprint of only the left event carousel (x: 0..36%)."""
+    w, h = image.size
+    crop = image.crop((0, 0, max(1, int(round(w * 0.36))), h))
+    return crop.convert("L").resize((32, 36), Image.Resampling.BILINEAR).tobytes()
+
+
+def prune_old_run_dirs(runs_root: Path, *, keep_recent: int = MAX_RETAINED_RUN_DIRS) -> int:
+    """Remove oldest timestamped ``work/runs/YYYYMMDD-HHMMSS`` directories beyond ``keep_recent``."""
+    if keep_recent <= 0 or not runs_root.is_dir():
+        return 0
+    run_dirs = [
+        p for p in runs_root.iterdir() if p.is_dir() and _RUN_DIR_NAME_RE.fullmatch(p.name)
+    ]
+    if len(run_dirs) <= keep_recent:
+        return 0
+    run_dirs.sort(key=lambda p: (p.stat().st_mtime, p.name), reverse=True)
+    removed = 0
+    for old_dir in run_dirs[keep_recent:]:
+        try:
+            shutil.rmtree(old_dir, ignore_errors=True)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def cleanup_intermediate_run_pngs(run_dir: Path, *, keep_last: int = CLEAN_RUN_KEEP_FINAL_PNGS) -> int:
+    """Remove intermediate PNG screenshots from a cleanly finished run while preserving logs & final frames."""
+    if not run_dir.is_dir():
+        return 0
+    pngs = sorted(run_dir.glob("*.png"), key=lambda p: p.name)
+    if len(pngs) <= max(0, keep_last):
+        return 0
+    to_delete = pngs[:-keep_last] if keep_last > 0 else pngs
+    removed = 0
+    for png in to_delete:
+        try:
+            png.unlink(missing_ok=True)
+            removed += 1
+        except OSError:
+            pass
+    return removed
 
 
 def _fingerprint_mad(a: bytes, b: bytes) -> float:
@@ -545,8 +595,19 @@ class StoryAutomation:
         self._saved_timeout_ms: int | None = None
         self._display_restore_lock = threading.Lock()
         self.started = time.monotonic()
+        runs_root = layout.work / "runs"
+        runs_root.mkdir(parents=True, exist_ok=True)
+        prune_old_run_dirs(runs_root, keep_recent=MAX_RETAINED_RUN_DIRS)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        self.run_dir = layout.work / "runs" / stamp
+        candidate_dir = runs_root / stamp
+        if candidate_dir.exists():
+            suffix = os.getpid()
+            candidate_dir = runs_root / f"{stamp}-{suffix}"
+            idx = 2
+            while candidate_dir.exists():
+                candidate_dir = runs_root / f"{stamp}-{idx}"
+                idx += 1
+        self.run_dir = candidate_dir
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self._frame_no = 0
         self.log_path = self.run_dir / "actions.jsonl"
@@ -566,6 +627,8 @@ class StoryAutomation:
         self._event_catalog: EventCatalog | None = None
         self._preview_lock = threading.Lock()
         self._last_preview_ts = 0.0
+        raw_dev_id = os.environ.get("SHIZUKU_WIZARD_DEVICE_ID", "").strip()
+        self._preview_device_tag = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_dev_id).strip("_") if raw_dev_id else ""
 
     # ---------- observation / logging ----------
     def log(self, event: str, **data: Any) -> None:
@@ -605,13 +668,16 @@ class StoryAutomation:
                         (max_w, max(1, int(round(preview.height * ratio)))),
                         Image.Resampling.BILINEAR,
                     )
-                img_path = work_dir / LIVE_PREVIEW_FILENAME
-                img_tmp = work_dir / f"{LIVE_PREVIEW_FILENAME}.tmp"
+                tag = str(getattr(self, "_preview_device_tag", "") or "")
+                img_name = f"latest_preview_{tag}.jpg" if tag else LIVE_PREVIEW_FILENAME
+                meta_name = f"latest_preview_{tag}.json" if tag else LIVE_PREVIEW_META_FILENAME
+                img_path = work_dir / img_name
+                img_tmp = work_dir / f"{img_name}.tmp"
                 preview.save(img_tmp, format="JPEG", quality=82)
                 os.replace(img_tmp, img_path)
 
-                meta_path = work_dir / LIVE_PREVIEW_META_FILENAME
-                meta_tmp = work_dir / f"{LIVE_PREVIEW_META_FILENAME}.tmp"
+                meta_path = work_dir / meta_name
+                meta_tmp = work_dir / f"{meta_name}.tmp"
                 meta = {
                     "kind": kind,
                     "width": image.size[0],
@@ -948,10 +1014,6 @@ class StoryAutomation:
                 quiet_unknown = 0
                 self._dismiss_notice_dialog(obs)
                 continue
-            if obs.kind in {"title_screen", "daily_reset_dialog"}:
-                print(t("runner.start_gate_title_login"), flush=True)
-                self.log("start-gate-title-login", kind=obs.kind, frame=obs.path.name)
-                return self._recover_from_reset_to_home(obs)
             if obs.kind == "start_dialog":
                 raise StoryAutomationError(t("runner.err_unexpected_start_dialog", path=obs.path))
             if obs.kind == "story_menu":
@@ -1174,7 +1236,7 @@ class StoryAutomation:
             width, height = obs.image.size
             scale = ui_scale((width, height))
             before_title = event_title_from_event_list_lines(obs.lines, obs.image.size)
-            before_fp = _frame_fingerprint(obs.image)
+            before_fp = _left_column_fingerprint(obs.image)
             tap_x = int(round(width * 0.19))
             tap_y = min(int(round(height * 0.88)), kaisai.y + kaisai.h + int(round(115 * scale)))
             self.log(
@@ -1191,7 +1253,7 @@ class StoryAutomation:
             if self._selected_event_ongoing_line(next_obs) is None:
                 return next_obs
             after_title = event_title_from_event_list_lines(next_obs.lines, next_obs.image.size)
-            after_fp = _frame_fingerprint(next_obs.image)
+            after_fp = _left_column_fingerprint(next_obs.image)
             if after_title == before_title and _fingerprint_mad(before_fp, after_fp) < 3.0:
                 self.log("event-list-only-ongoing-left", frame=next_obs.path.name)
                 return None
@@ -1378,8 +1440,11 @@ class StoryAutomation:
                     ]
                     if above:
                         ep_num = min(above, key=lambda x: x[0])[1] + 1
-            if ep_num is not None:
-                by_number.setdefault(ep_num, hdr)
+            if ep_num is None:
+                ep_num = max(by_number, default=0) + 1
+            while ep_num in by_number:
+                ep_num += 1
+            by_number[ep_num] = hdr
         return sorted(by_number.items(), key=lambda item: item[1].cy)
 
     def _resolve_official_event_title(
@@ -1930,6 +1995,8 @@ class StoryAutomation:
             matcher_thread.start()
 
         ambiguous_since: float | None = None
+        last_early_probe_change_ts: float = -1.0
+        early_probe_after = float(getattr(self, "stuck_early_probe_seconds", STUCK_EARLY_PROBE_SECONDS))
         status = "left_story"
         last_kind = "unknown"
         next_tap = time.monotonic()
@@ -1945,6 +2012,48 @@ class StoryAutomation:
                 if error:
                     status = "error"
                     raise StoryAutomationError(t("runner.err_watcher_failed", error=error))
+                # Early OCR probe when the screen stays static (e.g. a translucent daily-reset
+                # or network-error dialog that didn't fully dim the top-right story button).
+                if (
+                    stuck_timeout > 0
+                    and early_probe_after > 0
+                    and early_probe_after < stuck_timeout
+                    and samples > 0
+                    and isinstance(last_img, Image.Image)
+                    and (now - last_change_ts) >= early_probe_after
+                    and last_early_probe_change_ts != last_change_ts
+                    and hasattr(self, "ocr")
+                    and callable(getattr(self.ocr, "recognize", None))
+                ):
+                    last_early_probe_change_ts = last_change_ts
+                    try:
+                        probe_lines = self.ocr.recognize(last_img)
+                        probe_obs = Observation(
+                            image=last_img,
+                            lines=probe_lines,
+                            path=self.run_dir / "stuck-early-probe.png",
+                        )
+                        if probe_obs.kind in {
+                            "daily_reset_dialog",
+                            "title_screen",
+                            "network_error_dialog",
+                            "download_dialog",
+                            "downloading",
+                            "notice_dialog",
+                            "maintenance_or_update",
+                            "reward",
+                            "chapter_list",
+                        }:
+                            self.log(
+                                "reading-early-popup-detected",
+                                popup_kind=probe_obs.kind,
+                                static_seconds=round(now - last_change_ts, 1),
+                            )
+                            status = "left_story_unknown"
+                            last_kind = probe_obs.kind
+                            break
+                    except Exception:  # noqa: BLE001 - best-effort probe
+                        pass
                 if stuck_timeout > 0 and samples > 0 and (now - last_change_ts) >= stuck_timeout:
                     status = "stuck_error"
                     stuck_img = last_img if isinstance(last_img, Image.Image) else self.client.screenshot()
@@ -2605,7 +2714,14 @@ class StoryAutomation:
                 self.log("target-not-confirmed-after-normal-return", chapter=choice.chapter)
                 # Leave phone untouched at the exact screen so the user can inspect the cause.
                 return self._stop_outcome("target_not_confirmed", finished=False, at_home=False)
-            self.progress.completed_chapters += 1
+            chapters_advanced = 1
+            if (
+                choice.continuous
+                and isinstance(result.last_chapter, int)
+                and result.last_chapter > choice.chapter
+            ):
+                chapters_advanced = result.last_chapter - choice.chapter + 1
+            self.progress.completed_chapters += chapters_advanced
             touched = getattr(self, "_touched_events", None)
             if isinstance(touched, set) and plan.event_title:
                 touched.add(plan.event_title)
@@ -3066,6 +3182,10 @@ class StoryAutomation:
                     pass
             raise
         finally:
+            try:
+                atexit.unregister(self._restore_display_overrides_after_read)
+            except Exception:  # noqa: BLE001
+                pass
             self._restore_display_overrides_after_read()
             if outcome is not None:
                 _pct, _temp, _chg, final_batt = self._battery_status()
@@ -3079,3 +3199,15 @@ class StoryAutomation:
                     if callable(sleep_fn) and sleep_fn():
                         outcome.slept_after_finish = True
                         self.log("post-run-sleep", stop_reason=outcome.stop_reason)
+                if outcome.stop_reason in {
+                    "goal_reached",
+                    "no_available_content",
+                    "user_stopped",
+                    "low_battery",
+                }:
+                    cleaned = cleanup_intermediate_run_pngs(
+                        self.run_dir, keep_last=CLEAN_RUN_KEEP_FINAL_PNGS
+                    )
+                    if cleaned > 0:
+                        self.log("run-pngs-pruned", removed=cleaned, kept=CLEAN_RUN_KEEP_FINAL_PNGS)
+            prune_old_run_dirs(self.layout.work / "runs", keep_recent=MAX_RETAINED_RUN_DIRS)

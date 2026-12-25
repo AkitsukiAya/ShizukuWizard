@@ -31,7 +31,15 @@ from typing import Any
 
 from .adb import find_adb, list_adb_devices
 from .display_guard import DisplaySessionGuard
-from .i18n import LOCALE_ENV_VAR, get_i18n, load_saved_locale, save_locale_preference, set_locale, t
+from .i18n import (
+    LOCALE_ENV_VAR,
+    PREFERENCES_FILENAME,
+    get_i18n,
+    load_saved_locale,
+    save_locale_preference,
+    set_locale,
+    t,
+)
 from .notify import (
     NOTIFY_CONFIG_FILENAME,
     load_bark_config,
@@ -42,7 +50,15 @@ from .paths import Paths
 DEVICES_STORE_FILENAME = "devices.json"
 DEVICE_LOCKS_DIRNAME = "device_locks"
 LIVE_LOG_FILENAME = "live_console.log"
+DEVICE_ID_ENV_VAR = "SHIZUKU_WIZARD_DEVICE_ID"
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def safe_device_tag(device_id: str | None) -> str:
+    raw = (device_id or "").strip()
+    if not raw:
+        return ""
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", raw).strip("_")
 
 
 def _pid_is_alive(pid: int) -> bool:
@@ -311,6 +327,23 @@ class DeviceRegistry:
                 return dev
         return None
 
+    def has_name_conflict(self, name: str, *, exclude_device_id: str | None = None) -> bool:
+        clean = name.strip()
+        if not clean:
+            return False
+        return any(d.name == clean and d.device_id != exclude_device_id for d in self.devices)
+
+    def unique_name(self, base_name: str, *, exclude_device_id: str | None = None) -> str:
+        clean = base_name.strip() or "Android"
+        if not self.has_name_conflict(clean, exclude_device_id=exclude_device_id):
+            return clean
+        idx = 2
+        while True:
+            candidate = f"{clean} ({idx})"
+            if not self.has_name_conflict(candidate, exclude_device_id=exclude_device_id):
+                return candidate
+            idx += 1
+
     def register(self, device: SavedDevice, *, make_active: bool = True) -> SavedDevice | None:
         """Register a new device; return existing entry without modifying if duplicate ID."""
         existing = self.find_by_device_id(device.device_id)
@@ -320,9 +353,22 @@ class DeviceRegistry:
         return None
 
     def upsert(self, device: SavedDevice, *, make_active: bool = True) -> None:
-        self.devices = [d for d in self.devices if d.name != device.name]
+        safe_name = self.unique_name(device.name, exclude_device_id=device.device_id)
+        if safe_name != device.name:
+            device = SavedDevice(
+                name=safe_name,
+                device_id=device.device_id,
+                connection=device.connection,
+                address=device.address,
+                dim_screen_on_read=device.dim_screen_on_read,
+                sleep_on_complete=device.sleep_on_complete,
+                default_timeout_ms=device.default_timeout_ms,
+                default_brightness=device.default_brightness,
+                default_brightness_mode=device.default_brightness_mode,
+            )
+        self.devices = [d for d in self.devices if d.device_id != device.device_id]
         self.devices.append(device)
-        if make_active or self.active is None:
+        if make_active or self.active is None or not any(d.name == self.active for d in self.devices):
             self.active = device.name
 
     def remove(self, name: str) -> bool:
@@ -379,7 +425,7 @@ DiscoverWirelessFn = Callable[[Paths], list[str]]
 EventCallback = Callable[[RunEvent], None]
 
 
-def build_child_env(layout: Paths) -> dict[str, str]:
+def build_child_env(layout: Paths, *, device_id: str | None = None) -> dict[str, str]:
     adb_temp = layout.work / "adb-temp"
     adb_temp.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -387,6 +433,10 @@ def build_child_env(layout: Paths) -> dict[str, str]:
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUNBUFFERED"] = "1"
     env[LOCALE_ENV_VAR] = get_i18n().locale
+    if device_id and device_id.strip():
+        env[DEVICE_ID_ENV_VAR] = device_id.strip()
+    else:
+        env.pop(DEVICE_ID_ENV_VAR, None)
     if not getattr(sys, "frozen", False):
         src = str(layout.root / "src")
         existing = env.get("PYTHONPATH", "")
@@ -469,34 +519,64 @@ def parse_structured_log(raw_line: str) -> tuple[str, str, dict[str, object]] | 
     return stamp, event, payload
 
 
+_CONSOLE_PROMPT_KEYS = (
+    "summary.safe_stopped",
+    "summary.record_chapters",
+    "summary.record_events",
+    "summary.result_goal_reached",
+    "summary.result_no_content_all",
+    "summary.result_no_content_partial",
+    "summary.result_low_battery",
+    "summary.result_user_stop_skipped",
+    "summary.result_user_stop_clean",
+    "summary.result_user_stop_unverified",
+    "summary.result_safety_limit",
+    "summary.result_unconfirmed_read",
+    "summary.result_other",
+    "summary.warn_not_at_home",
+    "summary.device_status",
+    "summary.sleep_after_finish",
+    "summary.saved_locations",
+    "runner.event_entered",
+    "runner.chapter_entering",
+    "runner.chapter_entering_titled",
+    "runner.chapter_continuous_next",
+    "runner.chapter_continuous_next_titled",
+    "runner.low_battery_stop",
+    "runner.low_battery_before_start",
+    "runner.hint_timeout_perm",
+    "runner.hint_brightness_perm",
+    "runner.preflight_asleep",
+    "runner.start_gate_bad_size",
+    "runner.start_gate_midway",
+    "runner.start_gate_chapter_list",
+    "runner.start_gate_cancel_start_dialog",
+    "runner.start_gate_skip_story",
+    "runner.start_gate_title_login",
+    "runner.start_gate_unsupported",
+    "notify.alert_sent",
+    "notify.alert_failed",
+    "notify.event_done_sent",
+    "notify.event_done_failed",
+    "notify.run_sent",
+    "notify.run_failed",
+    "notify.start_gate_wait_sent",
+    "notify.start_gate_wait_failed",
+    "notify.reset_recovered_sent",
+    "notify.reset_recovered_failed",
+    "device.reconnect_retry",
+)
+
+
 def _main_console_prefixes() -> tuple[str, ...]:
-    dynamic = [
-        t(key).split("{", 1)[0][:4]
-        for key in (
-            "summary.safe_stopped",
-            "summary.record_chapters",
-            "summary.record_events",
-            "summary.result_goal_reached",
-            "summary.warn_not_at_home",
-            "summary.device_status",
-            "summary.sleep_after_finish",
-            "summary.saved_locations",
-            "runner.event_entered",
-            "runner.chapter_entering",
-            "runner.low_battery_stop",
-            "runner.hint_timeout_perm",
-            "runner.preflight_asleep",
-            "runner.start_gate_bad_size",
-            "runner.start_gate_midway",
-            "runner.start_gate_unsupported",
-            "notify.alert_sent",
-        )
-    ]
     prefixes = list(_MAIN_CONSOLE_PREFIXES)
-    for item in dynamic:
-        clean = item.strip()
-        if clean and clean not in prefixes:
-            prefixes.append(clean)
+    for key in _CONSOLE_PROMPT_KEYS:
+        rendered = t(key)
+        if rendered == key:
+            continue
+        static_head = rendered.split("{", 1)[0].strip()
+        if len(static_head) >= 2 and static_head not in prefixes:
+            prefixes.append(static_head)
     return tuple(prefixes)
 
 
@@ -557,7 +637,7 @@ def summarize_log_line(raw_line: str) -> str | None:
             return t("feed.download_dialog_seen")
         if event == "notice-dialog-seen":
             return t("feed.notice_dialog_seen")
-        if event == "network-error-retry":
+        if event in {"network-error-retry", "network-error-retry-tap"}:
             attempt = payload.get("attempt", "?")
             return t("feed.network_error_retry", attempt=attempt)
         return None
@@ -642,6 +722,7 @@ class AppBackend:
         self.registry = DeviceRegistry.load(layout.work)
         self.occupancy = DeviceOccupancyStore(layout.work)
         self._occupied_device_id: str | None = None
+        self._session_device_id: str | None = None
         self._live_serial_by_device_id: dict[str, str] = {}
         atexit.register(self.occupancy.release_all_owned)
 
@@ -659,7 +740,10 @@ class AppBackend:
     # ---------- state & environment ----------
     @property
     def live_log_path(self) -> Path:
-        path = self.layout.work / "runs" / LIVE_LOG_FILENAME
+        active = self.active_device()
+        tag = safe_device_tag(active.device_id) if active is not None else ""
+        filename = f"live_console_{tag}.log" if tag else LIVE_LOG_FILENAME
+        path = self.layout.work / "runs" / filename
         path.parent.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -679,7 +763,7 @@ class AppBackend:
     def get_state_snapshot(self) -> dict[str, Any]:
         """Return a JSON-serializable snapshot of devices, env, and task status for GUIs."""
         env = self.get_environment_status()
-        active = self.registry.active_device()
+        active = self.active_device()
         return {
             "active_device": active.to_dict() if active else None,
             "devices": [d.to_dict() for d in self.registry.devices],
@@ -703,7 +787,24 @@ class AppBackend:
         return list(self.registry.devices)
 
     def active_device(self) -> SavedDevice | None:
+        if self._session_device_id:
+            pinned = self.registry.find_by_device_id(self._session_device_id)
+            if pinned is not None:
+                return pinned
         return self.registry.active_device()
+
+    def set_session_active_device(self, name: str) -> SavedDevice | None:
+        target = next((d for d in self.registry.devices if d.name == name), None)
+        if target is None:
+            return None
+        self._session_device_id = target.device_id
+        self.registry.active = target.name
+        self.registry.save(self.layout.work)
+        return target
+
+    @property
+    def occupied_device_id(self) -> str | None:
+        return self._occupied_device_id
 
     def discover_wireless(self) -> list[str]:
         return self.discover_wireless_fn(self.layout)
@@ -726,6 +827,9 @@ class AppBackend:
         existing = self.registry.register(device, make_active=make_active)
         if existing is not None:
             return existing
+        saved = self.registry.find_by_device_id(device.device_id)
+        if make_active and saved is not None:
+            self._session_device_id = saved.device_id
         self.registry.save(self.layout.work)
         return None
 
@@ -738,6 +842,7 @@ class AppBackend:
             self._occupied_device_id = None
         if self.occupancy.acquire(device_id, device_name):
             self._occupied_device_id = device_id
+            self._session_device_id = device_id
             return True
         return False
 
@@ -787,6 +892,29 @@ class AppBackend:
                         reachable_by_id.setdefault(dev_id, live_serial)
 
         self._live_serial_by_device_id.update(reachable_by_id)
+        address_updated = False
+        for idx, saved_dev in enumerate(list(self.registry.devices)):
+            live_s = reachable_by_id.get(saved_dev.device_id)
+            if (
+                live_s
+                and ":" in live_s
+                and saved_dev.connection in {"wireless", "auto"}
+                and saved_dev.address != live_s
+            ):
+                self.registry.devices[idx] = SavedDevice(
+                    name=saved_dev.name,
+                    device_id=saved_dev.device_id,
+                    connection=saved_dev.connection,
+                    address=live_s,
+                    dim_screen_on_read=saved_dev.dim_screen_on_read,
+                    sleep_on_complete=saved_dev.sleep_on_complete,
+                    default_timeout_ms=saved_dev.default_timeout_ms,
+                    default_brightness=saved_dev.default_brightness,
+                    default_brightness_mode=saved_dev.default_brightness_mode,
+                )
+                address_updated = True
+        if address_updated:
+            self.registry.save(self.layout.work)
         registered_by_id = {d.device_id: d for d in self.registry.devices}
 
         available_registered: list[SavedDevice] = []
@@ -815,6 +943,7 @@ class AppBackend:
             return False, t("feed.device_not_found", name=name)
         if self.is_device_occupied_by_other(target.device_id):
             return False, t("wizard.step3.err_occupied", name=target.name)
+        self._session_device_id = target.device_id
         self.registry.active = name
         self.registry.save(self.layout.work)
         self.acquire_device_occupancy(target.device_id, target.name)
@@ -832,7 +961,8 @@ class AppBackend:
         target = next((d for d in self.registry.devices if d.name == name), None)
         if target is None:
             return None
-        final_name = (new_name or "").strip() or target.name
+        requested_name = (new_name or "").strip() or target.name
+        final_name = self.registry.unique_name(requested_name, exclude_device_id=target.device_id)
         updated = SavedDevice(
             name=final_name,
             device_id=target.device_id,
@@ -846,17 +976,29 @@ class AppBackend:
             default_brightness=target.default_brightness,
             default_brightness_mode=target.default_brightness_mode,
         )
-        was_active = target.name == self.registry.active
-        self.registry.devices = [d for d in self.registry.devices if d.name not in {target.name, final_name}]
-        self.registry.devices.append(updated)
+        was_active = (
+            target.device_id == self._session_device_id
+            or target.name == self.registry.active
+        )
+        self.registry.devices = [
+            updated if d.device_id == target.device_id else d for d in self.registry.devices
+        ]
         if was_active or self.registry.active is None:
             self.registry.active = updated.name
         self.registry.save(self.layout.work)
         return updated
 
     def remove_device(self, name: str) -> bool:
+        target = next((d for d in self.registry.devices if d.name == name), None)
+        if target is not None and (
+            target.device_id == self._occupied_device_id
+            or (self.is_running and self.active_device() is not None and target.device_id == self.active_device().device_id)
+        ):
+            return False
         removed = self.registry.remove(name)
         if removed:
+            if target is not None and target.device_id == self._session_device_id:
+                self._session_device_id = None
             self.registry.save(self.layout.work)
         return removed
 
@@ -865,7 +1007,7 @@ class AppBackend:
         """Return the real pre-guard screen-off timeout (ms) for the active device."""
         if self.display_guard.original_timeout_ms:
             return self.display_guard.original_timeout_ms
-        active = self.registry.active_device()
+        active = self.active_device()
         return active.default_timeout_ms if active is not None else None
 
     def _backfill_active_baseline(
@@ -875,7 +1017,7 @@ class AppBackend:
         brightness: int | None = None,
         brightness_mode: int | None = None,
     ) -> bool:
-        active = self.registry.active_device()
+        active = self.active_device()
         if active is None:
             return False
         new_to = active.default_timeout_ms if active.default_timeout_ms is not None else timeout_ms
@@ -906,7 +1048,7 @@ class AppBackend:
         """Verify that the currently selected device is reachable over ADB and not occupied."""
         from .device_io import AdbClient
 
-        active = self.registry.active_device()
+        active = self.active_device()
         if active is None:
             return False, t("wizard.step3.err_no_device")
         if self.is_device_occupied_by_other(active.device_id):
@@ -920,6 +1062,9 @@ class AppBackend:
             out = client.shell(("echo", "ok"), timeout=5.0).strip()
             if "ok" not in out:
                 return False, t("wizard.step3.err_connect_failed", name=active.name, detail=out or "no response")
+            self._live_serial_by_device_id[active.device_id] = serial
+            if ":" in serial and active.connection in {"wireless", "auto"} and active.address != serial:
+                self.update_device(active.name, address=serial)
             if not self.acquire_device_occupancy(active.device_id, active.name):
                 return False, t("wizard.step3.err_occupied", name=active.name)
             return True, serial
@@ -927,12 +1072,13 @@ class AppBackend:
             return False, t("wizard.step3.err_connect_failed", name=active.name, detail=str(exc))
 
     def activate_display_timeout(self) -> tuple[bool, str]:
-        active = self.registry.active_device()
+        active = self.active_device()
         if active is None:
             return False, ""
+        resolved_addr = self._live_serial_by_device_id.get(active.device_id) or active.address
         ok, msg = self.display_guard.activate_for_device(
             connection=active.connection,
-            address=active.address,
+            address=resolved_addr,
             fallback_timeout_ms=active.default_timeout_ms,
         )
         if self.display_guard.original_timeout_ms:
@@ -976,6 +1122,38 @@ class AppBackend:
         save_locale_preference(self.layout.work, actual)
         return actual
 
+    def get_min_battery_percent(self, default: int = 15) -> int:
+        pref_path = self.layout.work / PREFERENCES_FILENAME
+        if not pref_path.is_file():
+            return default
+        try:
+            data = json.loads(pref_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                raw = data.get("min_battery_percent")
+                if isinstance(raw, int) and not isinstance(raw, bool):
+                    return max(0, min(40, raw))
+        except (OSError, json.JSONDecodeError):
+            pass
+        return default
+
+    def set_min_battery_percent(self, value: int) -> int:
+        clamped = max(0, min(40, int(value)))
+        self.layout.work.mkdir(parents=True, exist_ok=True)
+        pref_path = self.layout.work / PREFERENCES_FILENAME
+        payload: dict[str, Any] = {}
+        if pref_path.is_file():
+            try:
+                existing = json.loads(pref_path.read_text(encoding="utf-8"))
+                if isinstance(existing, dict):
+                    payload = existing
+            except (OSError, json.JSONDecodeError):
+                payload = {}
+        payload["min_battery_percent"] = clamped
+        tmp = pref_path.with_name(f"{pref_path.name}.tmp.{os.getpid()}")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, pref_path)
+        return clamped
+
     def send_test_bark(self) -> tuple[bool, str]:
         cfg = load_bark_config(self.layout.work)
         if cfg is None:
@@ -1010,7 +1188,7 @@ class AppBackend:
 
     # ---------- live telemetry & preview frame ----------
     def _resolve_active_serial(self) -> str | None:
-        active = self.registry.active_device()
+        active = self.active_device()
         if active is not None:
             live = self._live_serial_by_device_id.get(active.device_id)
             if live:
@@ -1035,7 +1213,7 @@ class AppBackend:
             client = AdbClient(self.layout, serial, reconnect_backoffs=())
             client.start()
             pct, temp_c, is_charging = client.get_battery_info()
-            active = self.registry.active_device()
+            active = self.active_device()
             if active is not None and (
                 active.default_timeout_ms is None or active.default_brightness is None
             ):
@@ -1112,21 +1290,38 @@ class AppBackend:
 
     def read_latest_live_preview(self) -> tuple[bytes, str, float] | None:
         """Read the latest live preview frame ``(image_bytes, kind, mtime)`` written by StoryAutomation."""
-        img_path = self.layout.work / "latest_preview.jpg"
-        meta_path = self.layout.work / "latest_preview.json"
-        if img_path.is_file():
-            try:
-                mtime = img_path.stat().st_mtime
-                data = img_path.read_bytes()
-                kind = ""
-                if meta_path.is_file():
-                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                    if isinstance(meta, dict):
-                        kind = str(meta.get("kind") or "")
-                if data:
-                    return data, kind, mtime
-            except (OSError, ValueError):
-                pass
+        active = self.active_device()
+        tag = safe_device_tag(active.device_id) if active is not None else ""
+        candidates: list[tuple[Path, Path]] = []
+        if tag:
+            candidates.append(
+                (
+                    self.layout.work / f"latest_preview_{tag}.jpg",
+                    self.layout.work / f"latest_preview_{tag}.json",
+                )
+            )
+        candidates.append(
+            (
+                self.layout.work / "latest_preview.jpg",
+                self.layout.work / "latest_preview.json",
+            )
+        )
+        for img_path, meta_path in candidates:
+            if img_path.is_file():
+                try:
+                    mtime = img_path.stat().st_mtime
+                    data = img_path.read_bytes()
+                    kind = ""
+                    if meta_path.is_file():
+                        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                        if isinstance(meta, dict):
+                            kind = str(meta.get("kind") or "")
+                    if data:
+                        return data, kind, mtime
+                except (OSError, ValueError):
+                    pass
+        if tag:
+            return None
         fallback = self.get_latest_run_frame_path()
         if fallback is not None and fallback.is_file():
             try:
@@ -1137,19 +1332,24 @@ class AppBackend:
 
     def provision_missing_tools(self) -> tuple[bool, str]:
         """Run the local tool-provisioning script safely, never raising on network failure."""
-        script = self.layout.root / "scripts" / "setup_tools.ps1"
-        if not script.is_file():
+        dl_py = self.layout.root / "scripts" / "download_tools.py"
+        ps1_script = self.layout.root / "scripts" / "setup_tools.ps1"
+        if not getattr(sys, "frozen", False) and dl_py.is_file():
+            cmd = [sys.executable, "-X", "utf8", str(dl_py), "--only", "adb", "--only", "ocr"]
+        elif ps1_script.is_file():
+            cmd = [
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(ps1_script),
+            ]
+        else:
             return False, t("feed.provision_script_missing")
         try:
             proc = subprocess.run(
-                [
-                    "powershell",
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script),
-                ],
+                cmd,
                 cwd=str(self.layout.root),
                 capture_output=True,
                 text=True,
@@ -1195,13 +1395,24 @@ class AppBackend:
         with self._run_lock:
             if self._proc is not None and self._proc.poll() is None:
                 return False, t("feed.run_already_running")
-            active = self.registry.active_device()
-            address = req.address if req.address is not None else (active.address if active else None)
+            active = self.active_device()
+            resolved_serial = (
+                self._live_serial_by_device_id.get(active.device_id)
+                if active is not None
+                else None
+            )
+            address = (
+                req.address
+                if req.address is not None
+                else (resolved_serial or (active.address if active else None) or self._resolve_active_serial())
+            )
             dim_screen = req.dim_screen or bool(active and active.dim_screen_on_read)
             sleep_on_complete = req.sleep_on_complete or bool(active and active.sleep_on_complete)
             managed_timeout = req.managed_timeout or self.display_guard.is_timeout_active
 
-            stop_file = self.layout.work / f"app_stop.{os.getpid()}.request"
+            stop_tag = safe_device_tag(active.device_id) if active is not None else ""
+            stop_suffix = f".{stop_tag}" if stop_tag else ""
+            stop_file = self.layout.work / f"app_stop.{os.getpid()}{stop_suffix}.request"
             stop_file.unlink(missing_ok=True)
             cmd = build_run_command(
                 sys.executable,
@@ -1230,7 +1441,10 @@ class AppBackend:
 
             popen_kwargs: dict[str, Any] = {
                 "cwd": str(self.layout.root),
-                "env": build_child_env(self.layout),
+                "env": build_child_env(
+                    self.layout,
+                    device_id=active.device_id if active is not None else None,
+                ),
                 "stdout": subprocess.PIPE,
                 "stderr": subprocess.STDOUT,
             }

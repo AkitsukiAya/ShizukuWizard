@@ -222,6 +222,7 @@ class ShizukuWindow(QMainWindow):
         cur_page = self._main.current_page_index
 
         old_views = (self._wizard, self._main, self._goodbye)
+        self._wizard.cleanup()
         self._main.cleanup()
         for w in old_views:
             self._stack.removeWidget(w)
@@ -280,7 +281,8 @@ class ShizukuWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if self._allow_close or self._stack.currentIndex() != 1:
-            self._main.on_leave_dashboard()
+            self._wizard.cleanup()
+            self._main.cleanup()
             event.accept()
             return
         # On the Main Dashboard: always route window X through Safe Exit -> Goodbye page

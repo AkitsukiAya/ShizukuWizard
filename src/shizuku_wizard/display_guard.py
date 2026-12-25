@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .adb import find_adb, list_adb_devices
 from .device_io import AdbClient, DeviceError, wireless_services
 from .i18n import t
 from .paths import Paths
@@ -114,40 +115,69 @@ class DisplaySessionGuard:
     def original_timeout_ms(self) -> int | None:
         return self._original_timeout_ms
 
-    def _save_state_file(self) -> None:
-        if not self._timeout_modified or not self._active_serial or self._original_timeout_ms is None:
-            return
-        self.layout.work.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "serial": self._active_serial,
-            "original_timeout_ms": self._original_timeout_ms,
-        }
-        try:
-            self.state_path.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
-        except OSError:
-            pass
-
-    def _load_state_file(self) -> tuple[str | None, int | None]:
+    def _read_all_states(self) -> dict[str, int]:
         if not self.state_path.is_file():
-            return None, None
+            return {}
         try:
             data = json.loads(self.state_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
-            return None, None
+            return {}
         if not isinstance(data, dict):
-            return None, None
-        serial = str(data.get("serial") or "").strip() or None
-        raw_timeout = data.get("original_timeout_ms")
-        timeout_ms = int(raw_timeout) if isinstance(raw_timeout, int) and raw_timeout > 0 else None
-        return serial, timeout_ms
+            return {}
+        result: dict[str, int] = {}
+        raw_map = data.get("devices")
+        if isinstance(raw_map, dict):
+            for k, v in raw_map.items():
+                serial = str(k or "").strip()
+                if serial and isinstance(v, int) and v > 0:
+                    result[serial] = int(v)
+        legacy_serial = str(data.get("serial") or "").strip()
+        legacy_to = data.get("original_timeout_ms")
+        if legacy_serial and isinstance(legacy_to, int) and legacy_to > 0:
+            result.setdefault(legacy_serial, int(legacy_to))
+        return result
 
-    def _clear_state_file(self) -> None:
+    def _write_all_states(self, mapping: dict[str, int]) -> None:
+        if not mapping:
+            try:
+                self.state_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return
+        self.layout.work.mkdir(parents=True, exist_ok=True)
+        last_serial, last_to = next(reversed(list(mapping.items())))
+        payload = {
+            "devices": mapping,
+            "serial": last_serial,
+            "original_timeout_ms": last_to,
+        }
+        tmp = self.state_path.with_name(f"{self.state_path.name}.tmp.{os.getpid()}")
         try:
-            self.state_path.unlink(missing_ok=True)
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp, self.state_path)
         except OSError:
-            pass
+            tmp.unlink(missing_ok=True)
+
+    def _save_state_file(self) -> None:
+        if not self._timeout_modified or not self._active_serial or self._original_timeout_ms is None:
+            return
+        mapping = self._read_all_states()
+        mapping[self._active_serial] = self._original_timeout_ms
+        self._write_all_states(mapping)
+
+    def _load_state_for_serial(self, serial: str) -> int | None:
+        return self._read_all_states().get(serial)
+
+    def _remove_state_for_serial(self, serial: str) -> None:
+        mapping = self._read_all_states()
+        if serial in mapping:
+            mapping.pop(serial, None)
+            self._write_all_states(mapping)
+        elif not mapping:
+            try:
+                self.state_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def install_exit_hooks(self) -> None:
         if self._hooks_installed:
@@ -175,14 +205,23 @@ class DisplaySessionGuard:
     def _resolve_serial(self, connection: str, address: str | None) -> str | None:
         if address:
             return address
-        if connection == "auto":
+        if connection in {"auto", "wireless"}:
             try:
                 services = wireless_services(self.layout)
+                addrs = sorted({item.address for item in services})
+                if len(addrs) == 1:
+                    return addrs[0]
             except Exception:  # noqa: BLE001
-                return None
-            addrs = sorted({item.address for item in services})
-            if len(addrs) == 1:
-                return addrs[0]
+                pass
+        if connection in {"auto", "usb"}:
+            try:
+                adb_path = find_adb(self.layout)
+                if adb_path is not None:
+                    online = [d.serial for d in list_adb_devices(adb_path) if d.state == "device"]
+                    if len(online) == 1:
+                        return online[0]
+            except Exception:  # noqa: BLE001
+                pass
         return None
 
     def activate_for_device(
@@ -217,10 +256,10 @@ class DisplaySessionGuard:
             return False, t("guard.connect_deferred", error=exc)
 
         # Recover true original timeout if a previous crashed session left it at 30 min.
-        prev_serial, prev_timeout = self._load_state_file()
+        prev_timeout = self._load_state_for_serial(serial)
         original_timeout = current_timeout
         if current_timeout == READING_SCREEN_TIMEOUT_MS:
-            if prev_serial == serial and prev_timeout and prev_timeout != READING_SCREEN_TIMEOUT_MS:
+            if prev_timeout and prev_timeout != READING_SCREEN_TIMEOUT_MS:
                 original_timeout = prev_timeout
             elif fallback_timeout_ms and fallback_timeout_ms != READING_SCREEN_TIMEOUT_MS:
                 original_timeout = fallback_timeout_ms
@@ -252,7 +291,7 @@ class DisplaySessionGuard:
             self._active_serial = None
             self._original_timeout_ms = None
 
-        self._clear_state_file()
+        self._remove_state_for_serial(serial)
         if original_timeout is None or original_timeout <= 0:
             return True, ""
 

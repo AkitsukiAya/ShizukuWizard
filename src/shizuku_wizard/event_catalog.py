@@ -163,14 +163,22 @@ class EventCatalog:
                 ab = str(story.get("assetbundleName") or "").strip()
                 eps = story.get("eventStoryEpisodes")
                 if isinstance(ev_id, int) and isinstance(eps, list):
+                    valid_eps = [ep for ep in eps if isinstance(ep, dict)]
+                    valid_eps.sort(
+                        key=lambda ep: ep.get("episodeNo")
+                        if isinstance(ep.get("episodeNo"), int)
+                        else 9999
+                    )
                     titles: list[str] = []
                     sc_ids: list[str] = []
-                    for ep in eps:
-                        if not isinstance(ep, dict):
+                    for ep in valid_eps:
+                        ep_title = str(ep.get("title") or "").strip()
+                        sc_id = str(ep.get("scenarioId") or "").strip()
+                        if not ep_title and not sc_id:
                             continue
-                        titles.append(str(ep.get("title") or "").strip())
-                        sc_ids.append(str(ep.get("scenarioId") or "").strip())
-                    episodes_by_event[ev_id] = (ab, [t for t in titles if t], sc_ids)
+                        titles.append(ep_title)
+                        sc_ids.append(sc_id)
+                    episodes_by_event[ev_id] = (ab, titles, sc_ids)
 
         entries: list[EventCatalogEntry] = []
         for ev in events_raw:
