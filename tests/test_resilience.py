@@ -607,3 +607,21 @@ def test_skip_ongoing_event_returns_none_when_only_ongoing_remains(monkeypatch) 
     auto._wait_kind = lambda _kinds, _label, **_kw: ongoing_obs  # type: ignore[method-assign]
 
     assert auto._skip_ongoing_events(ongoing_obs) is None
+
+
+def test_world_link_chapter_list_tolerates_ocr_hyphen_and_dropped_long_vowel() -> None:
+    blank = Image.new("RGB", (2388, 1080), "white")
+    obs = Observation(
+        image=blank,
+        lines=[
+            OcrLine("イベントストーリ-", 0.945, 1320, 137, 239, 34),
+            OcrLine("サイドストーリ", 1.0, 1763, 139, 197, 32),
+            OcrLine("エンディング後編", 0.999, 1261, 277, 276, 41),
+            OcrLine("絶対に変わらないもの", 1.0, 1263, 315, 326, 41),
+            OcrLine("CHAPTER4", 1.0, 1596, 607, 204, 43),
+            OcrLine("星乃一歌後編", 1.0, 1268, 713, 204, 34),
+            OcrLine("聞こえた『声』", 0.999, 1263, 749, 214, 41),
+        ],
+        path=Path("world_link.png"),
+    )
+    assert obs.kind == "chapter_list"

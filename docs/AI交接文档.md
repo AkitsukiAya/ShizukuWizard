@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-25 14:43（北京时间，UTC+8）  
+> 最后更新：2026-12-25 15:35（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.9.exe`！全项目深度排查与加固已完成：(1) 公开仓补齐 `resource/base/pipeline/selftest_ocr.json` 与 `scripts/setup_tools.ps1`、修复 GitHub Actions 对 `--windowed` EXE 的冒烟测试、移除旧 C# 外壳脚本；(2) 动态无线端口自动同步至启动命令与 `devices.json`、CLI 补齐 USB 单设备兜底、多实例并发按设备 ID 隔离实时预览/日志/进度/息屏恢复状态；(3) 阅读静止 25 秒提前 OCR 探针恢复跨天/网络弹窗、`work/runs/` 自动轮转完整保留最近 20 次运行目录（不删除内部任何文件，超出 20 次清理最旧目录）、`OcrEngine` 线程安全复用单实例、`EventCatalog` 按 `episodeNo` 排序对齐、`atexit` 清理、左侧列表指纹跳过 `開催中` 防右侧动态背景干扰；(4) 修复三语文案笔误与日/英控制台摘要前缀、同型号设备重名自动防覆盖、安全退出立即释放占用锁、低电量阈值持久化、日志/摘要上限与界面展示 `v0.1.9` 版本号。全量 187 项单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.10.exe`！最新已修复 World Link 活动章节列表在 OCR 将 `イベントストーリー` / `サイドストーリー` 末尾长音符识别为连字符 `-` 或丢失（如 `イベントストーリ-`、`サイドストーリ`）时被误判为 `unknown` 超时的问题，并保留最近 20 次完整运行目录不删内部文件。全量 188 项单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 

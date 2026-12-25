@@ -230,8 +230,13 @@ class Observation:
         if any_term(self.lines, "開催順", "ストーリー完読率", "完読率"):
             return "event_list"
         chapter_title = any(re.search(r"第\s*[0-9０-９]+\s*話", line.text) for line in self.lines)
-        world_link_list = any_term(self.lines, "イベントストーリー") and any_term(
-            self.lines, "サイドストーリー", "CHAPTER", "オープニング", "エンディング", "フィナーレ"
+        world_link_tab = any_term(self.lines, "イベントストーリ", "サイドストーリ")
+        world_link_body = any_term(
+            self.lines, "サイドストーリ", "CHAPTER", "オープニング", "エンディング", "フィナーレ"
+        )
+        world_link_list = (world_link_tab and world_link_body) or (
+            any_term(self.lines, "CHAPTER")
+            and any_term(self.lines, "オープニング", "エンディング", "フィナーレ", "前編", "後編")
         )
         if any_term(self.lines, "全話読む") or chapter_title or world_link_list:
             return "chapter_list"
@@ -1356,7 +1361,7 @@ class StoryAutomation:
             and compact(line.text).upper() != "SKIP"
             and not any(
                 term in compact(line.text)
-                for term in ("イベントストーリー", "サイドストーリー", "書き下ろし楽曲", "CHAPTER")
+                for term in ("イベントストーリ", "サイドストーリ", "書き下ろし楽曲", "CHAPTER")
             )
         ]
         col_lines.sort(key=lambda ln: ln.cy)
