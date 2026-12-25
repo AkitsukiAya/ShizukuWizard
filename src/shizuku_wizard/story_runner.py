@@ -1147,6 +1147,58 @@ class StoryAutomation:
                 return obs
         return obs
 
+    @staticmethod
+    def _selected_event_ongoing_line(obs: Observation) -> OcrLine | None:
+        """Return the ``開催中`` OCR badge if the currently highlighted left event card is ongoing."""
+        width, height = obs.image.size
+        for line in obs.lines:
+            if line.cx > width * 0.35:
+                continue
+            if not (height * 0.46 <= line.cy <= height * 0.65):
+                continue
+            if "開催中" in compact(line.text):
+                return line
+        return None
+
+    def _skip_ongoing_events(self, obs: Observation) -> Observation | None:
+        """Skip any highlighted ``開催中`` (ongoing) event card by selecting the card below it.
+
+        Returns the updated ``event_list`` observation once a non-ongoing event is selected,
+        or ``None`` if only ongoing event(s) remain in the filtered list.
+        """
+        for attempt in range(1, 6):
+            kaisai = self._selected_event_ongoing_line(obs)
+            if kaisai is None:
+                return obs
+            self._check_user_stop()
+            width, height = obs.image.size
+            scale = ui_scale((width, height))
+            before_title = event_title_from_event_list_lines(obs.lines, obs.image.size)
+            before_fp = _frame_fingerprint(obs.image)
+            tap_x = int(round(width * 0.19))
+            tap_y = min(int(round(height * 0.88)), kaisai.y + kaisai.h + int(round(115 * scale)))
+            self.log(
+                "event-list-skip-ongoing",
+                attempt=attempt,
+                event_title=before_title,
+                x=tap_x,
+                y=tap_y,
+                frame=obs.path.name,
+            )
+            self.client.tap(tap_x, tap_y)
+            time.sleep(0.9)
+            next_obs = self._wait_kind({"event_list"}, "event-list-skip-ongoing")
+            if self._selected_event_ongoing_line(next_obs) is None:
+                return next_obs
+            after_title = event_title_from_event_list_lines(next_obs.lines, next_obs.image.size)
+            after_fp = _frame_fingerprint(next_obs.image)
+            if after_title == before_title and _fingerprint_mad(before_fp, after_fp) < 3.0:
+                self.log("event-list-only-ongoing-left", frame=next_obs.path.name)
+                return None
+            obs = next_obs
+        self.log("event-list-only-ongoing-left", frame=obs.path.name)
+        return None
+
     def apply_unread_filter_and_enter(self) -> bool:
         event_obs = self.ensure_event_list()
         event_obs = self._ensure_unit_filter_all(event_obs)
@@ -1186,6 +1238,10 @@ class StoryAutomation:
             self.log("filter-empty", frame=obs.path.name)
             return False
         obs = self._ensure_top_event_selected(obs)
+        skipped_obs = self._skip_ongoing_events(obs)
+        if skipped_obs is None:
+            return False
+        obs = skipped_obs
         confirm = find_line(obs.lines, "決定")
         if confirm is None:
             self.log("filter-empty-no-confirm", frame=obs.path.name)

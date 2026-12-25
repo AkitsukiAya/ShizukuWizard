@@ -543,3 +543,67 @@ def test_settle_after_long_transition_signals_resume_when_allowed(monkeypatch) -
     auto._allow_resume_on_story_settle = False
     with pytest.raises(StoryAutomationError):
         auto._settle_to_chapter_list()
+
+
+def test_skip_ongoing_event_selects_next_card_below(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    img_before = Image.new("RGB", (2388, 1080), "white")
+    img_after = Image.new("RGB", (2388, 1080), "gray")
+    ongoing_obs = Observation(
+        image=img_before,
+        lines=[
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("開催中", 1.0, 291, 609, 102, 34),
+            OcrLine("決定", 0.99, 1800, 960, 120, 44),
+        ],
+        path=Path("ongoing.png"),
+    )
+    next_obs = Observation(
+        image=img_after,
+        lines=[
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("開催中", 1.0, 291, 310, 102, 34),  # scrolled up above highlighted slot
+            OcrLine("決定", 0.99, 1800, 960, 120, 44),
+        ],
+        path=Path("next.png"),
+    )
+    taps: list[tuple[int, int]] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    auto._wait_kind = lambda _kinds, _label, **_kw: next_obs  # type: ignore[method-assign]
+
+    res = auto._skip_ongoing_events(ongoing_obs)
+    assert res is next_obs
+    assert len(taps) == 1
+    assert 350 <= taps[0][0] <= 550 and 700 <= taps[0][1] <= 820
+
+
+def test_skip_ongoing_event_returns_none_when_only_ongoing_remains(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    img_same = Image.new("RGB", (2388, 1080), "white")
+    ongoing_obs = Observation(
+        image=img_same,
+        lines=[
+            OcrLine("開催順", 0.99, 1950, 50, 120, 36),
+            OcrLine("開催中", 1.0, 291, 609, 102, 34),
+            OcrLine("決定", 0.99, 1800, 960, 120, 44),
+        ],
+        path=Path("only_ongoing.png"),
+    )
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def tap(self, _x: int, _y: int) -> None:
+            pass
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    auto._wait_kind = lambda _kinds, _label, **_kw: ongoing_obs  # type: ignore[method-assign]
+
+    assert auto._skip_ongoing_events(ongoing_obs) is None
