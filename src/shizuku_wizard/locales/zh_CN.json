@@ -432,6 +432,7 @@
     "kind_reward": "奖励弹窗",
     "kind_notice_dialog": "公告弹窗",
     "event_entered": "[活动] 已进入活动：{title}",
+    "event_identifying": "识别中（进入剧情后由台词确认）",
     "chapter_entering_titled": "[章节] 即将进入第 {target} 话：{title}",
     "chapter_entering": "[章节] 即将进入第 {target} 话",
     "chapter_continuous_next_titled": "[章节] 连续阅读已进入第 {target} 话：{title}",

@@ -32,7 +32,7 @@ from .display_guard import (
     format_timeout_label,
     restore_reading_brightness,
 )
-from .event_catalog import ContinuousDialogueTracker, EventCatalog
+from .event_catalog import ContinuousDialogueTracker, EventCatalog, EventDisambiguator
 from .i18n import t
 from .notify import (
     format_battery_status,
@@ -610,6 +610,7 @@ class StoryAutomation:
         self._touched_events: set[str] = set()
         self._completed_event_titles: set[str] = set()
         self._pending_event_title: str = ""
+        self._ambiguous_event_candidates: list[str] = []
         self._event_catalog: EventCatalog | None = None
         self._preview_lock = threading.Lock()
         self._last_preview_ts = 0.0
@@ -1451,6 +1452,24 @@ class StoryAutomation:
         except Exception:  # noqa: BLE001 - online catalog is strictly best-effort
             return None
 
+    def _find_ambiguous_event_candidates(
+        self,
+        *,
+        logo_hint: str,
+        chapter_subtitles: list[str],
+    ) -> list[str]:
+        layout = getattr(self, "layout", None)
+        try:
+            catalog = getattr(self, "_event_catalog", None)
+            if catalog is None and layout is not None:
+                catalog = EventCatalog.load_or_fetch(layout.work)
+                self._event_catalog = catalog
+            if catalog is None:
+                return []
+            return catalog.find_candidate_events(logo_hint=logo_hint, chapter_subtitles=chapter_subtitles)
+        except Exception:  # noqa: BLE001
+            return []
+
     def _scan_inventory(self) -> tuple[ReadingPlan, Observation]:
         """Snapshot the rows the game currently exposes, top to bottom.
 
@@ -1515,6 +1534,8 @@ class StoryAutomation:
                 chapter_logo = event_logo_from_chapter_list_lines(obs.lines, obs.image.size)
                 logo_hint = pending_title or chapter_logo
                 self._pending_event_title = ""
+                self._ambiguous_event_candidates = []
+                title_pending = False
                 if distinct_sub_counts and distinct_sub_counts.most_common(1)[0][1] >= 2:
                     # Repeated subtitle across >=2 chapters (e.g. "Leo/need Memories 1/2/3")
                     raw_mem = distinct_sub_counts.most_common(1)[0][0]
@@ -1532,15 +1553,26 @@ class StoryAutomation:
                     )
                     if matched_official:
                         event_title = matched_official
-                    elif logo_hint:
-                        # Distinct per-chapter titles (normal/World Link events): use logo title
-                        event_title = logo_hint
-                    elif title_votes:
-                        event_title = title_votes.most_common(1)[0][0]
                     else:
-                        # Never abort reading just because a stylized artwork logo failed OCR.
-                        first_sub = next((s for _k, s in sorted(chapter_subtitles.items()) if s), "")
-                        event_title = first_sub or t("feed.event_fallback_title")
+                        candidates = self._find_ambiguous_event_candidates(
+                            logo_hint=logo_hint,
+                            chapter_subtitles=list(chapter_subtitles.values()),
+                        )
+                        if len(candidates) >= 2:
+                            # Multiple events share the same subtitle(s): defer naming until
+                            # dialogue OCR inside the story uniquely identifies the event.
+                            self._ambiguous_event_candidates = candidates
+                            event_title = t("runner.event_identifying")
+                            title_pending = True
+                        elif logo_hint:
+                            # Distinct per-chapter titles (normal/World Link events): use logo title
+                            event_title = logo_hint
+                        elif title_votes:
+                            event_title = title_votes.most_common(1)[0][0]
+                        else:
+                            # Never abort reading just because a stylized artwork logo failed OCR.
+                            first_sub = next((s for _k, s in sorted(chapter_subtitles.items()) if s), "")
+                            event_title = first_sub or t("feed.event_fallback_title")
                 plan = ReadingPlan.from_inventory(
                     device=self.client.serial,
                     event_title=event_title,
@@ -1550,10 +1582,13 @@ class StoryAutomation:
                 self.log(
                     "inventory-complete",
                     event_title=event_title,
+                    title_pending=title_pending,
+                    candidate_count=len(self._ambiguous_event_candidates),
                     chapters=plan.chapters,
                     queue=list(plan.queue),
                 )
-                print(t("runner.event_entered", title=event_title), flush=True)
+                if not title_pending:
+                    print(t("runner.event_entered", title=event_title), flush=True)
                 return plan, obs
         raise StoryAutomationError(
             t("runner.err_inventory_too_many_pages", max_pages=MAX_LIST_SCAN_PAGES, path=obs.path)
@@ -1707,10 +1742,14 @@ class StoryAutomation:
         if line is None:
             raise StoryAutomationError(t("runner.err_open_chapter_no_title", target=target, path=obs.path))
         self._check_user_stop()
+        ambiguous = bool(getattr(self, "_ambiguous_event_candidates", None))
         ocr_title = self._chapter_subtitle_for_line(obs, line)
         event_title = self.plan.event_title if self.plan is not None else ""
-        db_title = self._lookup_episode_title(event_title, target, chapter_subtitle_hint=ocr_title)
-        chapter_title = db_title or ocr_title
+        if ambiguous:
+            chapter_title = ""
+        else:
+            db_title = self._lookup_episode_title(event_title, target, chapter_subtitle_hint=ocr_title)
+            chapter_title = db_title or ocr_title
         if chapter_title:
             print(t("runner.chapter_entering_titled", target=target, title=chapter_title), flush=True)
         else:
@@ -1857,15 +1896,11 @@ class StoryAutomation:
         effective_max_ch = max_chapter
         dialogue_lock = threading.Lock()
         chapter_dialogues: dict[int, list[str]] = {}
+        ambiguous_candidates = list(getattr(self, "_ambiguous_event_candidates", None) or [])
+        candidate_dialogues: dict[str, list[str]] = {}
 
-        if continuous and current_chapter is not None and event_title:
-            catalog = getattr(self, "_event_catalog", None)
-            if catalog is not None:
-                ep_count = catalog.get_episode_count(event_title)
-                if ep_count is not None:
-                    effective_max_ch = max(effective_max_ch or 0, ep_count)
-
-            def _prefetch_dialogues() -> None:
+        def _start_event_dialogue_prefetch(target_event: str, from_ch: int) -> None:
+            def _prefetch() -> None:
                 try:
                     cat = getattr(self, "_event_catalog", None)
                     layout = getattr(self, "layout", None)
@@ -1876,8 +1911,8 @@ class StoryAutomation:
                         return
                     loaded = cat.fetch_event_dialogues(
                         layout.work,
-                        event_title,
-                        from_chapter=current_chapter,
+                        target_event,
+                        from_chapter=from_ch,
                     )
                     if loaded:
                         with dialogue_lock:
@@ -1885,15 +1920,57 @@ class StoryAutomation:
                 except Exception:  # noqa: BLE001 - best-effort dialogue tracking
                     pass
 
+            threading.Thread(
+                target=_prefetch,
+                name="sw-dialogue-prefetch",
+                daemon=True,
+            ).start()
+
+        if ambiguous_candidates and current_chapter is not None:
+            preloaded_cands = getattr(self, "_preloaded_candidate_dialogues", None)
+            if isinstance(preloaded_cands, dict) and preloaded_cands:
+                candidate_dialogues.update(preloaded_cands)
+            else:
+
+                def _prefetch_candidates() -> None:
+                    try:
+                        cat = getattr(self, "_event_catalog", None)
+                        layout = getattr(self, "layout", None)
+                        if cat is None and layout is not None:
+                            cat = EventCatalog.load_or_fetch(layout.work)
+                            self._event_catalog = cat
+                        if cat is None or layout is None:
+                            return
+                        for cand_name in ambiguous_candidates:
+                            loaded = cat.fetch_event_dialogues(
+                                layout.work,
+                                cand_name,
+                                from_chapter=current_chapter,
+                            )
+                            lines_for_ch = loaded.get(current_chapter)
+                            if lines_for_ch:
+                                with dialogue_lock:
+                                    candidate_dialogues[cand_name] = lines_for_ch
+                    except Exception:  # noqa: BLE001
+                        pass
+
+                threading.Thread(
+                    target=_prefetch_candidates,
+                    name="sw-candidate-prefetch",
+                    daemon=True,
+                ).start()
+        elif continuous and current_chapter is not None and event_title:
+            catalog = getattr(self, "_event_catalog", None)
+            if catalog is not None:
+                ep_count = catalog.get_episode_count(event_title)
+                if ep_count is not None:
+                    effective_max_ch = max(effective_max_ch or 0, ep_count)
+
             preloaded = getattr(self, "_preloaded_dialogues", None)
             if isinstance(preloaded, dict) and preloaded:
                 chapter_dialogues.update(preloaded)
             else:
-                threading.Thread(
-                    target=_prefetch_dialogues,
-                    name="sw-dialogue-prefetch",
-                    daemon=True,
-                ).start()
+                _start_event_dialogue_prefetch(event_title, current_chapter)
 
         tap_times: list[float] = []
         state_lock = threading.Lock()
@@ -1937,19 +2014,33 @@ class StoryAutomation:
         watcher = threading.Thread(target=monitor, name="sw-screen-watch", daemon=True)
         watcher.start()
 
-        # Background dialogue matcher for continuous mode: OCRs only the bottom
-        # dialogue box (~24% height) with adaptive cadence (6s cruise -> 1.5s near
-        # chapter tail / candidate verification / post-switch settle -> 6s cruise)
-        # and requires 3 consecutive distinct lines locked to a single next chapter.
+        # Background dialogue matcher:
+        # 1) When multiple candidate events shared the same subtitle, first disambiguate
+        #    which event is playing via 2 consecutive distinct dialogue lines (1.5s fast poll);
+        # 2) In continuous mode, track chapter transitions via 3 consecutive distinct lines
+        #    with adaptive cadence (6s cruise -> 1.5s tail/transition -> 6s cruise).
         matched_chapter_holder: dict[str, int | None] = {"chapter": None}
+        resolved_event_holder: dict[str, str | None] = {"event": None}
         matcher_thread: threading.Thread | None = None
-        if continuous and current_chapter is not None and event_title and hasattr(self, "ocr"):
+        need_matcher = (
+            current_chapter is not None
+            and hasattr(self, "ocr")
+            and ((continuous and bool(event_title)) or bool(ambiguous_candidates))
+        )
+        if need_matcher:
+            assert current_chapter is not None
             tracker = ContinuousDialogueTracker(current_chapter)
+            disambiguator = EventDisambiguator(ambiguous_candidates) if ambiguous_candidates else None
 
             def dialogue_matcher() -> None:
                 last_check = 0.0
                 while not monitor_stop.is_set():
-                    active_interval = dialogue_fast_interval if tracker.fast_mode else dialogue_interval
+                    disambiguating = disambiguator is not None and disambiguator.resolved is None
+                    active_interval = (
+                        dialogue_fast_interval
+                        if (disambiguating or tracker.fast_mode)
+                        else dialogue_interval
+                    )
                     wait_step = min(0.2, max(0.01, active_interval))
                     now_m = time.monotonic()
                     if now_m - last_check < active_interval:
@@ -1959,8 +2050,16 @@ class StoryAutomation:
                         cur_kind = shared["kind"]
                         frame = shared["last_image"]
                     with dialogue_lock:
+                        cand_snap = dict(candidate_dialogues) if disambiguating else {}
                         dialogues_snap = dict(chapter_dialogues)
-                    if cur_kind != "story" or not isinstance(frame, Image.Image) or not dialogues_snap:
+                    if cur_kind != "story" or not isinstance(frame, Image.Image):
+                        monitor_stop.wait(wait_step)
+                        continue
+                    if disambiguating:
+                        if not cand_snap:
+                            monitor_stop.wait(wait_step)
+                            continue
+                    elif not continuous or not dialogues_snap:
                         monitor_stop.wait(wait_step)
                         continue
                     last_check = now_m
@@ -1969,9 +2068,14 @@ class StoryAutomation:
                         crop = frame.crop((int(w * 0.12), int(h * 0.74), int(w * 0.88), int(h * 0.98)))
                         ocr_lines = self.ocr.recognize(crop)
                         texts = [ln.text for ln in ocr_lines if ln.text.strip()]
-                        found_ch = tracker.observe(texts, dialogues_snap)
-                        if found_ch is not None:
-                            matched_chapter_holder["chapter"] = found_ch
+                        if disambiguating and disambiguator is not None:
+                            locked_ev = disambiguator.observe(texts, cand_snap)
+                            if locked_ev is not None:
+                                resolved_event_holder["event"] = locked_ev
+                        elif continuous and dialogues_snap:
+                            found_ch = tracker.observe(texts, dialogues_snap)
+                            if found_ch is not None:
+                                matched_chapter_holder["chapter"] = found_ch
                     except Exception:  # noqa: BLE001
                         pass
 
@@ -2089,6 +2193,32 @@ class StoryAutomation:
                         break
                     time.sleep(0.03)
                     continue
+                resolved_ev = resolved_event_holder["event"]
+                if resolved_ev is not None and resolved_ev != event_title:
+                    event_title = resolved_ev
+                    self._ambiguous_event_candidates = []
+                    if getattr(self, "plan", None) is not None:
+                        self.plan.event_title = resolved_ev
+                    ep_title = (
+                        self._lookup_episode_title(resolved_ev, current_chapter) or ""
+                        if current_chapter is not None
+                        else ""
+                    )
+                    print(t("runner.event_entered", title=resolved_ev), flush=True)
+                    self.log(
+                        "event-identified",
+                        event_title=resolved_ev,
+                        chapter=current_chapter,
+                        chapter_title=ep_title,
+                        verification="dialogue_ocr_disambiguation",
+                    )
+                    if continuous and current_chapter is not None:
+                        catalog = getattr(self, "_event_catalog", None)
+                        if catalog is not None:
+                            ep_count = catalog.get_episode_count(resolved_ev)
+                            if ep_count is not None:
+                                effective_max_ch = max(effective_max_ch or 0, ep_count)
+                        _start_event_dialogue_prefetch(resolved_ev, current_chapter)
                 if continuous and current_chapter is not None:
                     detected_ch = matched_chapter_holder["chapter"]
                     if detected_ch is not None and detected_ch > current_chapter:

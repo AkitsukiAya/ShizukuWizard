@@ -432,6 +432,7 @@
     "kind_reward": "報酬ポップアップ",
     "kind_notice_dialog": "お知らせポップアップ",
     "event_entered": "[イベント] イベントに入りました：{title}",
+    "event_identifying": "識別中（ストーリーのセリフで特定）",
     "chapter_entering_titled": "[チャプター] 第 {target} 話に入ります：{title}",
     "chapter_entering": "[チャプター] 第 {target} 話に入ります",
     "chapter_continuous_next_titled": "[チャプター] 連続閲覧で第 {target} 話に進みました：{title}",

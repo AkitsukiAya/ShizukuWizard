@@ -280,6 +280,50 @@ class EventCatalog:
 
         return None
 
+    def find_candidate_events(
+        self,
+        *,
+        logo_hint: str = "",
+        chapter_subtitles: list[str] | None = None,
+        max_candidates: int = 8,
+    ) -> list[str]:
+        """Return top-tied candidate event names when subtitles match multiple events."""
+        if not self.entries:
+            return []
+        cleaned_logo = re.sub(r"world\s*link", " ", logo_hint, flags=re.IGNORECASE).strip()
+        norm_subs = [_norm(s) for s in (chapter_subtitles or []) if len(_norm(s)) >= 2]
+        norm_logo = _norm(cleaned_logo)
+        if not norm_subs:
+            return []
+
+        scored: list[tuple[int, float, str]] = []
+        for entry in self.entries:
+            if not entry.episode_titles:
+                continue
+            entry_eps = [_norm(ep) for ep in entry.episode_titles if ep]
+            hits = 0
+            specificity = 0.0
+            for sub in norm_subs:
+                min_ratio = 0.99 if len(sub) <= 2 else 0.80
+                best_r = max((difflib.SequenceMatcher(None, sub, ep).ratio() for ep in entry_eps), default=0.0)
+                if best_r >= min_ratio:
+                    hits += 1
+                    specificity += best_r * min(len(sub), 12)
+            if hits > 0:
+                logo_tiebreak = (
+                    difflib.SequenceMatcher(None, norm_logo, _norm(entry.name)).ratio()
+                    if len(norm_logo) >= 3
+                    else 0.0
+                )
+                scored.append((hits, specificity + logo_tiebreak * 4.0, entry.name))
+
+        if not scored:
+            return []
+        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        top_hits = scored[0][0]
+        tied = [name for hits, _spec, name in scored if hits == top_hits]
+        return tied[: max(1, max_candidates)]
+
     def _find_entry_by_name(self, event_name: str) -> EventCatalogEntry | None:
         target = _norm(event_name)
         if not target:
@@ -576,4 +620,67 @@ class ContinuousDialogueTracker:
             return new_ch
 
         self._refresh_fast_mode()
+        return None
+
+
+class EventDisambiguator:
+    """Identify which candidate event is currently playing via story dialogue OCR."""
+
+    def __init__(self, candidates: list[str], *, confirm_lines: int = 2) -> None:
+        self.candidates: set[str] = {c for c in candidates if c}
+        self.confirm_lines = max(1, confirm_lines)
+        self.resolved: str | None = None
+        self._last_probe_norm = ""
+        self._narrowed: set[str] = set()
+        self._streak = 0
+
+    def observe(
+        self,
+        ocr_texts: list[str],
+        candidate_dialogues: dict[str, list[str]],
+    ) -> str | None:
+        """Feed one dialogue box OCR reading; return unique event name once locked."""
+        if self.resolved is not None or not ocr_texts or not candidate_dialogues:
+            return self.resolved
+        probe_norm = _norm("".join(ocr_texts))
+        if len(probe_norm) < 6:
+            return None
+        if self._last_probe_norm and (
+            probe_norm == self._last_probe_norm
+            or difflib.SequenceMatcher(None, probe_norm, self._last_probe_norm).ratio() >= 0.93
+        ):
+            return None
+
+        # Reuse dialogue candidate matching by mapping candidate event names to integer keys.
+        names = [name for name in sorted(self.candidates) if candidate_dialogues.get(name)]
+        if not names:
+            return None
+        indexed = {idx + 1: candidate_dialogues[name] for idx, name in enumerate(names)}
+        matches = match_dialogue_candidates(ocr_texts, indexed, min_chapter=1)
+        if not matches:
+            return None
+
+        self._last_probe_norm = probe_norm
+        top_score = max(score for score, _line_idx in matches.values())
+        strong_names = {
+            names[idx - 1] for idx, (sc, _line_idx) in matches.items() if sc >= top_score - 0.08
+        }
+        if not strong_names:
+            return None
+
+        if not self._narrowed:
+            self._narrowed = set(strong_names)
+            self._streak = 1
+        else:
+            overlap = self._narrowed & strong_names
+            if overlap:
+                self._narrowed = overlap
+                self._streak += 1
+            else:
+                self._narrowed = set(strong_names)
+                self._streak = 1
+
+        if self._streak >= self.confirm_lines and len(self._narrowed) == 1:
+            self.resolved = next(iter(self._narrowed))
+            return self.resolved
         return None

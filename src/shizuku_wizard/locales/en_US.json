@@ -432,6 +432,7 @@
     "kind_reward": "Reward Popup",
     "kind_notice_dialog": "Notice Popup",
     "event_entered": "[Event] Entered event: {title}",
+    "event_identifying": "Identifying via story dialogue…",
     "chapter_entering_titled": "[Chapter] Entering Ep. {target}: {title}",
     "chapter_entering": "[Chapter] Entering Ep. {target}",
     "chapter_continuous_next_titled": "[Chapter] Continuous read advanced to Ep. {target}: {title}",

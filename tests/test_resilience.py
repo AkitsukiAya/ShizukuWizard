@@ -665,3 +665,94 @@ def test_unique_two_char_subtitle_resolves_official_title_and_unreadable_logo_ne
     plan, _end_obs = auto._scan_inventory()
     assert plan.event_title == "前日"
     assert plan.unread_chapters == [1]
+
+
+def test_ambiguous_multi_event_subtitle_defers_title_and_identifies_via_story_dialogue() -> None:
+    from PIL import ImageDraw
+
+    from shizuku_wizard.event_catalog import EventCatalog, EventCatalogEntry, EventDisambiguator
+    from shizuku_wizard.i18n import t
+
+    cat = EventCatalog(
+        [
+            EventCatalogEntry(event_id=201, name="Event Alpha", episode_titles=["日常", "朝"]),
+            EventCatalogEntry(event_id=202, name="Event Beta", episode_titles=["日常", "夜"]),
+        ]
+    )
+    # 1) Unique resolve_title returns None on tie; find_candidate_events returns both
+    assert cat.resolve_title(logo_hint="", chapter_subtitles=["日常"]) is None
+    cands = cat.find_candidate_events(logo_hint="", chapter_subtitles=["日常"])
+    assert set(cands) == {"Event Alpha", "Event Beta"}
+
+    # 2) EventDisambiguator requires 2 consecutive distinct lines to lock
+    dis = EventDisambiguator(cands, confirm_lines=2)
+    cand_lines = {
+        "Event Alpha": ["みんなでお昼ごはんを食べよう", "今日の練習はここまでだね"],
+        "Event Beta": ["夜遅くまで曲を作っていたんだ", "次のライブは絶対に成功させよう"],
+    }
+    assert dis.observe(["夜遅くまで曲を作っていたんだ"], cand_lines) is None
+    assert dis.observe(["夜遅くまで曲を作っていたんだ"], cand_lines) is None  # duplicate poll ignored
+    assert dis.observe(["次のライブは絶対に成功させよう"], cand_lines) == "Event Beta"
+
+    # 3) End-to-end: _scan_inventory defers naming, then read_until_not_story locks Event Beta
+    blank = Image.new("RGB", (2388, 1080), "white")
+    list_obs = Observation(
+        image=blank,
+        lines=[
+            OcrLine("イベントストーリー", 0.99, 1323, 137, 249, 34),
+            OcrLine("第1話", 0.99, 1266, 282, 97, 43),
+            OcrLine("日常", 1.0, 1268, 325, 75, 39),
+        ],
+        path=Path("ambiguous.png"),
+    )
+
+    story_img = Image.new("RGB", (1920, 1080), (40, 60, 90))
+    draw = ImageDraw.Draw(story_img)
+    cx, cy, r = 1920 - 120, 65, 28
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(250, 250, 250))
+    for dx in (-12, 0, 12):
+        draw.ellipse((cx + dx - 4, cy - 4, cx + dx + 4, cy + 4), fill=(30, 30, 30))
+
+    ocr_feed = [
+        [OcrLine("夜遅くまで曲を作っていたんだ", 0.99, 200, 100, 400, 36)],
+        [OcrLine("次のライブは絶対に成功させよう", 0.99, 200, 100, 400, 36)],
+    ]
+    ocr_idx = {"i": 0}
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def swipe(self, *_a, **_kw) -> None:
+            pass
+
+        def screenshot(self) -> Image.Image:
+            return story_img
+
+        def tap(self, _x: int, _y: int) -> None:
+            pass
+
+    class FakeOcr:
+        def recognize(self, _img: Image.Image) -> list[OcrLine]:
+            idx = min(ocr_idx["i"], len(ocr_feed) - 1)
+            ocr_idx["i"] += 1
+            return ocr_feed[idx]
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr(), max_taps_per_read=3)  # type: ignore[arg-type]
+    auto._event_catalog = cat
+    auto._normalise_list_top = lambda: list_obs  # type: ignore[method-assign]
+    auto.observe = lambda _label: list_obs  # type: ignore[method-assign]
+    auto._red_badge_chapters = lambda _o: {1: list_obs.lines[1]}  # type: ignore[method-assign]
+
+    plan, _ = auto._scan_inventory()
+    assert plan.event_title == t("runner.event_identifying")
+    assert set(auto._ambiguous_event_candidates) == {"Event Alpha", "Event Beta"}
+
+    auto.plan = plan
+    auto.dialogue_match_interval = 0.05  # type: ignore[attr-defined]
+    auto.dialogue_match_fast_interval = 0.05  # type: ignore[attr-defined]
+    auto._preloaded_candidate_dialogues = cand_lines  # type: ignore[attr-defined]
+    auto.read_until_not_story(continuous=False, start_chapter=1, event_title=plan.event_title)
+
+    assert plan.event_title == "Event Beta"
+    assert auto._ambiguous_event_candidates == []
+    assert "event-identified" in auto.log_path.read_text(encoding="utf-8")

@@ -1368,6 +1368,21 @@ class MainView(QWidget):
                 self._current_event_lbl.setText(t("home.progress.current_event_active", title=title))
             self._current_chapter_chip.hide()
             self._refresh_latest_run_frame("chapter_list")
+        elif event_name == "event-identified":
+            title = str(data.get("event_title") or "").strip()
+            if title:
+                self._current_event_title = title
+                self._current_event_lbl.setText(t("home.progress.current_event_active", title=title))
+            chapter = data.get("chapter")
+            ch_title = str(data.get("chapter_title") or "").strip()
+            if chapter is not None:
+                if ch_title:
+                    self._current_chapter_chip.setText(
+                        t("home.progress.current_chapter_titled", chapter=chapter, title=ch_title)
+                    )
+                else:
+                    self._current_chapter_chip.setText(t("home.progress.current_chapter_only", chapter=chapter))
+                self._current_chapter_chip.show()
         elif event_name in {"target-selected", "continuous-next-chapter"}:
             chapter = data.get("chapter")
             ch_title = str(data.get("chapter_title") or "").strip()

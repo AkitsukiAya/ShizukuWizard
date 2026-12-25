@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-25 17:30（北京时间，UTC+8）  
+> 最后更新：2026-12-25 17:38（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.11.exe`！最新已修复：(1) 仅解锁第 1 话且艺术字 Logo 无法 OCR 时，允许全局唯一 2 字副标题（如 `前日` → `そして、針は動き出す`）精准匹配数据库，并在离线/无匹配时自动降级使用首章副标题继续阅读（永不因 Logo 认不出而停机）；(2) World Link 章节列表标签兼容 OCR 连字符/长音符丢失；(3) 完整保留最近 20 次运行目录不删内部文件。全量 189 项单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.12.exe`！最新已升级活动识别三级链路：(1) 优先数据库唯一匹配（支持全局唯一 2 字副标题如 `前日` → `そして、針は動き出す`）；(2) 若查到 ≥2 个候选活动共享同一副标题且 Logo 无法区分，暂不显示猜测标题（显示「识别中（进入剧情后由台词确认）」），进入剧情后由后台 `EventDisambiguator` 通过连续 2 句不同台词 OCR 锁定具体活动，立即刷新界面「当前活动 / 当前章节」并无缝接管连续阅读追踪；(3) 离线或无匹配时降级兜底继续阅读。全量 190 项单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 
