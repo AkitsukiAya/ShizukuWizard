@@ -74,7 +74,10 @@ from .screen_layout import (
 TARGET_SIZE = (2388, 1080)
 SAFE_TAP = (1200, 520)
 READ_INTERVAL = 0.50
-TRANSITION_GRACE_SECONDS = 12.0
+# Pause tapping during non-story transitions (loading / cutscenes / group logo animations).
+# Normal chapter endings produce ``other_button`` and exit immediately, so a generous
+# 35s grace covers long dark cutscenes and slow Memories openings without slowing down ends.
+TRANSITION_GRACE_SECONDS = 35.0
 STUCK_SCREEN_TIMEOUT_SECONDS = 120.0
 STUCK_FRAME_DIFF_THRESHOLD = 1.5
 DIALOGUE_MATCH_INTERVAL_SECONDS = 6.0
@@ -139,6 +142,10 @@ class _UserStopRequested(Exception):
 
 class _DailyResetRecovered(Exception):
     """Internal control flow: daily reset/title return recovered to home; re-enter goal loop."""
+
+
+class _ResumeReadingAfterLongTransition(Exception):
+    """Internal control flow: long cutscene/loading ended back in story; resume reading."""
 
 
 @dataclass(slots=True)
@@ -2248,6 +2255,8 @@ class StoryAutomation:
                 obs = self.observe("after-read-reward")
                 continue
             if classify_reading_frame(obs.image) in READING_KINDS:
+                if getattr(self, "_allow_resume_on_story_settle", False):
+                    raise _ResumeReadingAfterLongTransition
                 raise StoryAutomationError(t("runner.err_read_still_story"))
             if time.monotonic() >= deadline:
                 raise StoryAutomationError(t("runner.err_after_read_timeout", kind=obs.kind, path=obs.path))
@@ -2500,16 +2509,42 @@ class StoryAutomation:
             result = self._start_chosen_chapter(choice, snapshot_obs)
             if result is None:
                 raise StoryAutomationError(t("runner.err_target_status_changed"))
-            if result.status == "user_stop":
-                raise _UserStopRequested
-            if result.status in {"time_limit", "tap_limit"}:
-                self.log("read-stopped-by-safety", status=result.status, chapter=choice.chapter)
-                return self._finish_safety(result.status)
-            if result.status not in {"left_story", "left_story_unknown"}:
-                raise StoryAutomationError(
-                    t("runner.err_read_unverified_status", status=result.status, path=result.screenshot)
+            resume_attempts = 0
+            max_resume_attempts = 8
+            while True:
+                if result.status == "user_stop":
+                    raise _UserStopRequested
+                if result.status in {"time_limit", "tap_limit"}:
+                    self.log("read-stopped-by-safety", status=result.status, chapter=choice.chapter)
+                    return self._finish_safety(result.status)
+                if result.status not in {"left_story", "left_story_unknown"}:
+                    raise StoryAutomationError(
+                        t("runner.err_read_unverified_status", status=result.status, path=result.screenshot)
+                    )
+                can_resume = (
+                    result.status == "left_story_unknown" and resume_attempts < max_resume_attempts
                 )
-            confirmed_frame = self._confirm_chapter_without_rescan(choice)
+                self._allow_resume_on_story_settle = can_resume
+                try:
+                    confirmed_frame = self._confirm_chapter_without_rescan(choice)
+                    break
+                except _ResumeReadingAfterLongTransition:
+                    resume_attempts += 1
+                    resume_start = result.last_chapter or choice.chapter
+                    max_ch = max(plan.chapters) if plan.chapters else None
+                    self.log(
+                        "read-resumed-after-long-transition",
+                        attempt=resume_attempts,
+                        chapter=resume_start,
+                    )
+                    result = self.read_until_not_story(
+                        continuous=choice.continuous,
+                        start_chapter=resume_start,
+                        event_title=plan.event_title,
+                        max_chapter=max_ch,
+                    )
+                finally:
+                    self._allow_resume_on_story_settle = False
             if confirmed_frame is None:
                 self.log("target-not-confirmed-after-normal-return", chapter=choice.chapter)
                 # Leave phone untouched at the exact screen so the user can inspect the cause.

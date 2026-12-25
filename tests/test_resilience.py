@@ -369,7 +369,7 @@ def test_continuous_read_confirms_when_chapter_1_scrolled_off_and_higher_chapter
         serial = "fake:5555"
 
     auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
-    auto._settle_to_chapter_list = lambda: top_after_ch8  # type: ignore[method-assign]
+    auto._settle_to_chapter_list = lambda **_kw: top_after_ch8  # type: ignore[method-assign]
 
     # Continuous read from chapter 1 -> returns at chapters 8..5 all read -> confirmed!
     confirmed = auto._confirm_chapter_without_rescan(
@@ -515,3 +515,31 @@ def test_chapter_subtitle_extraction_and_main_console_visibility() -> None:
     assert StoryAutomation._chapter_subtitle_for_line(obs, ch_line) == "この先へ"
     assert summarize_log_line("[活动] 已进入活动：My Searing Light")
     assert summarize_log_line("[章节] 即将进入第 8 话：この先へ")
+
+
+def test_settle_after_long_transition_signals_resume_when_allowed(monkeypatch) -> None:
+    from shizuku_wizard.story_runner import (
+        TRANSITION_GRACE_SECONDS,
+        _ResumeReadingAfterLongTransition,
+    )
+
+    assert TRANSITION_GRACE_SECONDS >= 30.0
+    blank = Image.new("RGB", (2388, 1080), "black")
+    story_obs = Observation(image=blank, lines=[], path=Path("story.png"))
+
+    class FakeClient:
+        serial = "fake:5555"
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    auto.observe = lambda _label: story_obs  # type: ignore[method-assign]
+    monkeypatch.setattr("shizuku_wizard.story_runner.classify_reading_frame", lambda _img: "story")
+
+    # When _allow_resume_on_story_settle=True (after left_story_unknown from a long cutscene), signal resume.
+    auto._allow_resume_on_story_settle = True
+    with pytest.raises(_ResumeReadingAfterLongTransition):
+        auto._settle_to_chapter_list()
+
+    # When _allow_resume_on_story_settle=False (after normal left_story), keep raising StoryAutomationError.
+    auto._allow_resume_on_story_settle = False
+    with pytest.raises(StoryAutomationError):
+        auto._settle_to_chapter_list()
