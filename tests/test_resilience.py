@@ -625,3 +625,43 @@ def test_world_link_chapter_list_tolerates_ocr_hyphen_and_dropped_long_vowel() -
         path=Path("world_link.png"),
     )
     assert obs.kind == "chapter_list"
+
+
+def test_unique_two_char_subtitle_resolves_official_title_and_unreadable_logo_never_crashes() -> None:
+    from shizuku_wizard.event_catalog import EventCatalog, EventCatalogEntry
+
+    cat = EventCatalog(
+        [
+            EventCatalogEntry(event_id=165, name="そして、針は動き出す", episode_titles=["前日", "別の話"]),
+            EventCatalogEntry(event_id=166, name="別イベント", episode_titles=["はじまり", "つづき"]),
+        ]
+    )
+    assert cat.resolve_title(logo_hint="", chapter_subtitles=["前日"]) == "そして、針は動き出す"
+
+    # When offline/unmatched and stylized logo is unreadable, _scan_inventory must fall back cleanly
+    blank = Image.new("RGB", (2388, 1080), "white")
+    obs = Observation(
+        image=blank,
+        lines=[
+            OcrLine("イベントストーリー", 0.99, 1323, 137, 249, 34),
+            OcrLine("第1話", 0.99, 1266, 282, 97, 43),
+            OcrLine("前日", 1.0, 1268, 325, 75, 39),
+        ],
+        path=Path("ch1_only.png"),
+    )
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def swipe(self, *_a, **_kw) -> None:
+            pass
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    auto._event_catalog = EventCatalog([])  # simulate offline empty catalog
+    auto._normalise_list_top = lambda: obs  # type: ignore[method-assign]
+    auto.observe = lambda _label: obs  # type: ignore[method-assign]
+    auto._red_badge_chapters = lambda _o: {1: obs.lines[1]}  # type: ignore[method-assign]
+
+    plan, _end_obs = auto._scan_inventory()
+    assert plan.event_title == "前日"
+    assert plan.unread_chapters == [1]

@@ -1538,7 +1538,9 @@ class StoryAutomation:
                     elif title_votes:
                         event_title = title_votes.most_common(1)[0][0]
                     else:
-                        raise StoryAutomationError(t("runner.err_inventory_no_title", path=obs.path))
+                        # Never abort reading just because a stylized artwork logo failed OCR.
+                        first_sub = next((s for _k, s in sorted(chapter_subtitles.items()) if s), "")
+                        event_title = first_sub or t("feed.event_fallback_title")
                 plan = ReadingPlan.from_inventory(
                     device=self.client.serial,
                     event_title=event_title,

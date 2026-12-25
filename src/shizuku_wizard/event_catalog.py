@@ -245,10 +245,12 @@ class EventCatalog:
                 scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
                 top_hits, top_spec, top_logo, top_entry = scored[0]
                 second_hits = scored[1][0] if len(scored) > 1 else 0
-                # Accept if >=2 subtitles matched, or a single specific/unique match, or supported by logo
+                # Accept if >=2 subtitles matched, or a globally unique exact/specific match
+                # (including unique 2-char titles like '前日' when only Ch.1 is unlocked),
+                # or supported by logo
                 if (
                     top_hits >= 2
-                    or (top_hits == 1 and second_hits == 0 and top_spec >= 3.5)
+                    or (top_hits == 1 and second_hits == 0 and top_spec >= 2.0)
                     or (top_hits == 1 and top_logo >= 0.45)
                 ):
                     return top_entry.name
