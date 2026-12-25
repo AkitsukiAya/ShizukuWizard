@@ -776,10 +776,16 @@ class AlertStackWidget(QWidget):
             self.layout().activate()
         self.adjustSize()
 
-    def show_high_temp(self, temp_str: str, *, bark_enabled: bool) -> None:
+    def is_high_temp_visible(self) -> bool:
+        return self._temp_card.isVisible()
+
+    def update_high_temp_text(self, temp_str: str, *, bark_enabled: bool) -> None:
         self._temp_title.setText(t("home.alert.high_temp_title", temp=temp_str))
         desc_key = "home.alert.high_temp_desc_with_bark" if bark_enabled else "home.alert.high_temp_desc_no_bark"
         self._temp_desc.setText(t(desc_key))
+
+    def show_high_temp(self, temp_str: str, *, bark_enabled: bool) -> None:
+        self.update_high_temp_text(temp_str, bark_enabled=bark_enabled)
         self._temp_card.show()
         self.show()
         self._relayout_stack()

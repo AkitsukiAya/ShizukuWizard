@@ -340,6 +340,8 @@ class MainView(QWidget):
         self._target_count = 3
         self._min_battery = 15
         self._is_high_temp = False
+        self._high_temp_alerted = False
+        self._high_temp_dismissed = False
         self._log_mode = "raw"
 
         self._completed_chapters = 0
@@ -1052,6 +1054,8 @@ class MainView(QWidget):
 
     # ---------- Lifecycle ----------
     def on_enter_dashboard(self) -> None:
+        self._high_temp_alerted = False
+        self._high_temp_dismissed = False
         self._switch_page(0)
         self._sync_hero()
         self._render_devices_grid()
@@ -1225,23 +1229,29 @@ class MainView(QWidget):
                 self._is_high_temp = True
                 self._sync_temp_style()
                 bark_ok = bool(self._backend.get_bark_key())
-                self._alert_stack.show_high_temp(temp_str, bark_enabled=bark_ok)
-                self._position_overlays()
-                if bark_ok:
-                    dev = self._backend.active_device()
-                    dev_name = dev.name if dev else t("app.name")
-                    self._temp_bark_worker = _HighTempBarkWorker(self._backend, tel.temperature_c, dev_name)
-                    self._temp_bark_worker.start()
+                if not self._high_temp_alerted and not self._high_temp_dismissed:
+                    self._high_temp_alerted = True
+                    self._alert_stack.show_high_temp(temp_str, bark_enabled=bark_ok)
+                    self._position_overlays()
+                    if bark_ok:
+                        dev = self._backend.active_device()
+                        dev_name = dev.name if dev else t("app.name")
+                        self._temp_bark_worker = _HighTempBarkWorker(self._backend, tel.temperature_c, dev_name)
+                        self._temp_bark_worker.start()
+                elif not self._high_temp_dismissed and self._alert_stack.is_high_temp_visible():
+                    # Silently keep the displayed temperature up to date without re-popping or re-pushing Bark.
+                    self._alert_stack.update_high_temp_text(temp_str, bark_enabled=bark_ok)
             else:
                 self._is_high_temp = False
                 self._sync_temp_style()
+                if tel.temperature_c <= HIGH_TEMP_THRESHOLD_C - 2.0:
+                    self._high_temp_alerted = False
 
     def _on_frame_bytes(self, png: bytes | None, kind: str) -> None:
         self._phone_preview.set_frame_bytes(png, kind=kind or None)
 
     def _on_temp_dismissed(self) -> None:
-        self._is_high_temp = False
-        self._sync_temp_style()
+        self._high_temp_dismissed = True
         self._position_overlays()
 
     def _on_error_dismissed(self) -> None:
