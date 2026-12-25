@@ -199,84 +199,124 @@ class EventCatalog:
                 )
         return entries
 
+    def _match_by_logo(self, logo_hint: str, pool: list[EventCatalogEntry]) -> str | None:
+        cleaned_logo = re.sub(r"world\s*link", " ", logo_hint, flags=re.IGNORECASE).strip()
+        norm_logo = _norm(cleaned_logo)
+        if len(norm_logo) < 3 or not pool:
+            return None
+        logo_tokens = [tok for tok in (_norm(w) for w in cleaned_logo.split()) if len(tok) >= 2]
+        scored: list[tuple[float, EventCatalogEntry]] = []
+        for entry in pool:
+            if not entry.episode_titles:
+                continue
+            norm_name = _norm(entry.name)
+            if not norm_name:
+                continue
+            if norm_logo == norm_name:
+                return entry.name
+            seq_ratio = difflib.SequenceMatcher(None, norm_logo, norm_name).ratio()
+            token_bonus = 0.0
+            if logo_tokens:
+                matched_tokens = sum(1 for tok in logo_tokens if tok in norm_name)
+                token_bonus = 0.25 * (matched_tokens / len(logo_tokens))
+            scored.append((seq_ratio + token_bonus, entry))
+        if not scored:
+            return None
+        scored.sort(key=lambda item: item[0], reverse=True)
+        best_score, best_entry = scored[0]
+        second_score = scored[1][0] if len(scored) > 1 else 0.0
+        if best_score >= 0.72 and (len(scored) == 1 or best_score - second_score >= 0.08):
+            return best_entry.name
+        return None
+
+    @staticmethod
+    def _entry_matches_chapter_subtitle(
+        entry: EventCatalogEntry,
+        sub_norm: str,
+        chapter_number: int | None = None,
+    ) -> bool:
+        if not entry.episode_titles or len(sub_norm) < 2:
+            return False
+        min_ratio = 0.99 if len(sub_norm) <= 2 else 0.80
+        # When chapter_number is known (e.g. 第1話 -> index 0), check that exact slot first.
+        if chapter_number is not None and 1 <= chapter_number <= len(entry.episode_titles):
+            slot_norm = _norm(entry.episode_titles[chapter_number - 1])
+            if slot_norm and difflib.SequenceMatcher(None, sub_norm, slot_norm).ratio() >= min_ratio:
+                return True
+            return False
+        return any(
+            difflib.SequenceMatcher(None, sub_norm, _norm(ep)).ratio() >= min_ratio
+            for ep in entry.episode_titles
+            if ep
+        )
+
+    def _narrow_candidates_by_chapters(
+        self,
+        *,
+        chapter_subtitles: list[str] | None = None,
+        chapter_subtitles_by_number: dict[int, str] | None = None,
+    ) -> list[EventCatalogEntry]:
+        """Progressively filter candidate events chapter-by-chapter until unique or exhausted."""
+        probes: list[tuple[int | None, str]] = []
+        if chapter_subtitles_by_number:
+            for ch_no in sorted(chapter_subtitles_by_number):
+                s = _norm(chapter_subtitles_by_number[ch_no])
+                if len(s) >= 2:
+                    probes.append((ch_no, s))
+        if not probes and chapter_subtitles:
+            for raw in chapter_subtitles:
+                s = _norm(raw)
+                if len(s) >= 2:
+                    probes.append((None, s))
+        if not probes:
+            return []
+
+        candidates = [e for e in self.entries if e.episode_titles]
+        matched_any = False
+        for ch_no, sub_norm in probes:
+            narrowed = [
+                e for e in candidates if self._entry_matches_chapter_subtitle(e, sub_norm, chapter_number=ch_no)
+            ]
+            # Fallback to any-slot match if exact chapter-number slot had 0 hits (e.g. World Link offset)
+            if not narrowed and ch_no is not None:
+                narrowed = [
+                    e for e in candidates if self._entry_matches_chapter_subtitle(e, sub_norm, chapter_number=None)
+                ]
+            if narrowed:
+                candidates = narrowed
+                matched_any = True
+                if len(candidates) == 1:
+                    return candidates
+        return candidates if matched_any else []
+
     def resolve_title(
         self,
         *,
         logo_hint: str = "",
         chapter_subtitles: list[str] | None = None,
+        chapter_subtitles_by_number: dict[int, str] | None = None,
     ) -> str | None:
-        """Match an event's official Japanese title via chapter subtitles and/or logo OCR.
-
-        Supports standard 8-episode events as well as special multi-chapter events
-        (World Link 1st/2nd/3rd/Finale with 2-char subtitles like '日常'/'友達',
-        and 20-episode Memories collections).
-        """
+        """Uniquely identify an event: Logo OCR first -> progressive chapter-by-chapter narrowing."""
         if not self.entries:
             return None
 
-        cleaned_logo = re.sub(r"world\s*link", " ", logo_hint, flags=re.IGNORECASE).strip()
-        norm_subs = [_norm(s) for s in (chapter_subtitles or []) if len(_norm(s)) >= 2]
-        norm_logo = _norm(cleaned_logo)
+        # 1) Try unique identification from the event artwork logo first.
+        by_logo = self._match_by_logo(logo_hint, self.entries)
+        if by_logo is not None:
+            return by_logo
 
-        # 1) Episode-title voting (highest precision; works even when stylized logos fail OCR)
-        if norm_subs:
-            scored: list[tuple[int, float, float, EventCatalogEntry]] = []
-            for entry in self.entries:
-                if not entry.episode_titles:
-                    continue
-                entry_eps = [_norm(ep) for ep in entry.episode_titles if ep]
-                hits = 0
-                specificity = 0.0
-                for sub in norm_subs:
-                    # Short 2-char World Link titles ('日常', '友達', '責任') require exact match
-                    min_ratio = 0.99 if len(sub) <= 2 else 0.80
-                    best_r = max((difflib.SequenceMatcher(None, sub, ep).ratio() for ep in entry_eps), default=0.0)
-                    if best_r >= min_ratio:
-                        hits += 1
-                        specificity += best_r * min(len(sub), 12)
-                if hits > 0:
-                    logo_tiebreak = (
-                        difflib.SequenceMatcher(None, norm_logo, _norm(entry.name)).ratio()
-                        if len(norm_logo) >= 3
-                        else 0.0
-                    )
-                    scored.append((hits, specificity + logo_tiebreak * 4.0, logo_tiebreak, entry))
-            if scored:
-                scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-                top_hits, top_spec, top_logo, top_entry = scored[0]
-                second_hits = scored[1][0] if len(scored) > 1 else 0
-                # Accept if >=2 subtitles matched, or a globally unique exact/specific match
-                # (including unique 2-char titles like '前日' when only Ch.1 is unlocked),
-                # or supported by logo
-                if (
-                    top_hits >= 2
-                    or (top_hits == 1 and second_hits == 0 and top_spec >= 2.0)
-                    or (top_hits == 1 and top_logo >= 0.45)
-                ):
-                    return top_entry.name
-
-        # 2) Fuzzy match against real event names using logo OCR keywords
-        if len(norm_logo) >= 3:
-            logo_tokens = [tok for tok in (_norm(w) for w in cleaned_logo.split()) if len(tok) >= 2]
-            best_name_entry: EventCatalogEntry | None = None
-            best_name_score = 0.0
-            for entry in self.entries:
-                if not entry.episode_titles:
-                    continue
-                norm_name = _norm(entry.name)
-                if not norm_name:
-                    continue
-                seq_ratio = difflib.SequenceMatcher(None, norm_logo, norm_name).ratio()
-                token_bonus = 0.0
-                if logo_tokens:
-                    matched_tokens = sum(1 for tok in logo_tokens if tok in norm_name)
-                    token_bonus = 0.25 * (matched_tokens / len(logo_tokens))
-                total = seq_ratio + token_bonus
-                if total > best_name_score:
-                    best_name_score = total
-                    best_name_entry = entry
-            if best_name_entry is not None and best_name_score >= 0.68:
-                return best_name_entry.name
+        # 2) Progressively narrow by visible chapter subtitles (第1話, 第2話, ...) until unique.
+        candidates = self._narrow_candidates_by_chapters(
+            chapter_subtitles=chapter_subtitles,
+            chapter_subtitles_by_number=chapter_subtitles_by_number,
+        )
+        if len(candidates) == 1:
+            return candidates[0].name
+        if len(candidates) >= 2 and logo_hint:
+            # Weak logo hint can still break a tie among already-narrowed chapter candidates.
+            tiebreak = self._match_by_logo(logo_hint, candidates)
+            if tiebreak is not None:
+                return tiebreak
 
         return None
 
@@ -285,44 +325,26 @@ class EventCatalog:
         *,
         logo_hint: str = "",
         chapter_subtitles: list[str] | None = None,
+        chapter_subtitles_by_number: dict[int, str] | None = None,
         max_candidates: int = 8,
     ) -> list[str]:
-        """Return top-tied candidate event names when subtitles match multiple events."""
+        """Return narrowed candidate event names when all visible chapters still leave >=2 matches."""
         if not self.entries:
             return []
+        candidates = self._narrow_candidates_by_chapters(
+            chapter_subtitles=chapter_subtitles,
+            chapter_subtitles_by_number=chapter_subtitles_by_number,
+        )
+        if not candidates:
+            return []
         cleaned_logo = re.sub(r"world\s*link", " ", logo_hint, flags=re.IGNORECASE).strip()
-        norm_subs = [_norm(s) for s in (chapter_subtitles or []) if len(_norm(s)) >= 2]
         norm_logo = _norm(cleaned_logo)
-        if not norm_subs:
-            return []
-
-        scored: list[tuple[int, float, str]] = []
-        for entry in self.entries:
-            if not entry.episode_titles:
-                continue
-            entry_eps = [_norm(ep) for ep in entry.episode_titles if ep]
-            hits = 0
-            specificity = 0.0
-            for sub in norm_subs:
-                min_ratio = 0.99 if len(sub) <= 2 else 0.80
-                best_r = max((difflib.SequenceMatcher(None, sub, ep).ratio() for ep in entry_eps), default=0.0)
-                if best_r >= min_ratio:
-                    hits += 1
-                    specificity += best_r * min(len(sub), 12)
-            if hits > 0:
-                logo_tiebreak = (
-                    difflib.SequenceMatcher(None, norm_logo, _norm(entry.name)).ratio()
-                    if len(norm_logo) >= 3
-                    else 0.0
-                )
-                scored.append((hits, specificity + logo_tiebreak * 4.0, entry.name))
-
-        if not scored:
-            return []
-        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        top_hits = scored[0][0]
-        tied = [name for hits, _spec, name in scored if hits == top_hits]
-        return tied[: max(1, max_candidates)]
+        if len(norm_logo) >= 2:
+            candidates.sort(
+                key=lambda e: difflib.SequenceMatcher(None, norm_logo, _norm(e.name)).ratio(),
+                reverse=True,
+            )
+        return [e.name for e in candidates[: max(1, max_candidates)]]
 
     def _find_entry_by_name(self, event_name: str) -> EventCatalogEntry | None:
         target = _norm(event_name)

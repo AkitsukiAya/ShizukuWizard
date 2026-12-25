@@ -1439,6 +1439,7 @@ class StoryAutomation:
         *,
         logo_hint: str,
         chapter_subtitles: list[str],
+        chapter_subtitles_by_number: dict[int, str] | None = None,
     ) -> str | None:
         layout = getattr(self, "layout", None)
         try:
@@ -1448,7 +1449,11 @@ class StoryAutomation:
                 self._event_catalog = catalog
             if catalog is None:
                 return None
-            return catalog.resolve_title(logo_hint=logo_hint, chapter_subtitles=chapter_subtitles)
+            return catalog.resolve_title(
+                logo_hint=logo_hint,
+                chapter_subtitles=chapter_subtitles,
+                chapter_subtitles_by_number=chapter_subtitles_by_number,
+            )
         except Exception:  # noqa: BLE001 - online catalog is strictly best-effort
             return None
 
@@ -1457,6 +1462,7 @@ class StoryAutomation:
         *,
         logo_hint: str,
         chapter_subtitles: list[str],
+        chapter_subtitles_by_number: dict[int, str] | None = None,
     ) -> list[str]:
         layout = getattr(self, "layout", None)
         try:
@@ -1466,7 +1472,11 @@ class StoryAutomation:
                 self._event_catalog = catalog
             if catalog is None:
                 return []
-            return catalog.find_candidate_events(logo_hint=logo_hint, chapter_subtitles=chapter_subtitles)
+            return catalog.find_candidate_events(
+                logo_hint=logo_hint,
+                chapter_subtitles=chapter_subtitles,
+                chapter_subtitles_by_number=chapter_subtitles_by_number,
+            )
         except Exception:  # noqa: BLE001
             return []
 
@@ -1550,6 +1560,7 @@ class StoryAutomation:
                     matched_official = self._resolve_official_event_title(
                         logo_hint=logo_hint,
                         chapter_subtitles=list(chapter_subtitles.values()),
+                        chapter_subtitles_by_number=chapter_subtitles,
                     )
                     if matched_official:
                         event_title = matched_official
@@ -1557,6 +1568,7 @@ class StoryAutomation:
                         candidates = self._find_ambiguous_event_candidates(
                             logo_hint=logo_hint,
                             chapter_subtitles=list(chapter_subtitles.values()),
+                            chapter_subtitles_by_number=chapter_subtitles,
                         )
                         if len(candidates) >= 2:
                             # Multiple events share the same subtitle(s): defer naming until

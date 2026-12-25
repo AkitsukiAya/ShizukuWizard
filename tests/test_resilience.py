@@ -756,3 +756,32 @@ def test_ambiguous_multi_event_subtitle_defers_title_and_identifies_via_story_di
     assert plan.event_title == "Event Beta"
     assert auto._ambiguous_event_candidates == []
     assert "event-identified" in auto.log_path.read_text(encoding="utf-8")
+
+
+def test_resolve_title_priority_logo_first_then_progressive_chapter_narrowing() -> None:
+    from shizuku_wizard.event_catalog import EventCatalog, EventCatalogEntry
+
+    cat = EventCatalog(
+        [
+            EventCatalogEntry(event_id=1, name="Alpha Story", episode_titles=["日常", "朝焼け", "決意"]),
+            EventCatalogEntry(event_id=2, name="Beta Story", episode_titles=["日常", "夕暮れ", "約束"]),
+            EventCatalogEntry(event_id=3, name="Gamma Story", episode_titles=["出発", "日常", "未来"]),
+        ]
+    )
+    # 1) Logo match takes first priority even when chapter 1 subtitle is shared
+    assert cat.resolve_title(logo_hint="Beta Story", chapter_subtitles_by_number={1: "日常"}) == "Beta Story"
+
+    # 2) Without logo, Ch.1 '日常' narrows to {Alpha, Beta} (excludes Gamma whose '日常' is Ch.2!)
+    assert cat.resolve_title(logo_hint="", chapter_subtitles_by_number={1: "日常"}) is None
+    assert set(cat.find_candidate_events(logo_hint="", chapter_subtitles_by_number={1: "日常"})) == {
+        "Alpha Story",
+        "Beta Story",
+    }
+
+    # 3) Reading Ch.2 '夕暮れ' immediately narrows {Alpha, Beta} down to unique Beta Story
+    assert (
+        cat.resolve_title(logo_hint="", chapter_subtitles_by_number={1: "日常", 2: "夕暮れ"}) == "Beta Story"
+    )
+
+    # 4) Exact slot check: Ch.2 '日常' uniquely identifies Gamma Story
+    assert cat.resolve_title(logo_hint="", chapter_subtitles_by_number={2: "日常"}) == "Gamma Story"
