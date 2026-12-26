@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-26 13:20（北京时间，UTC+8）  
+> 最后更新：2026-12-26 13:36（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.14.exe`！最新包含两项核心改进：(1) 针对长时间挂机后 PJSK 触发「セッションの有効期限が切れています。タイトルへ戻ります。」会话过期弹窗点 OK 陷入死循环卡死的客户端 Bug，在 `_recover_from_reset_to_home()` 中加入循环检测与自动冷重启游戏机制（连续 4 次命中重置弹窗时自动通过 ADB `am force-stop com.sega.pjsekai` + `monkey`/`am start` 冷重启游戏、容错等待恢复横屏并续登回主页继续阅读，最多自动重启 2 次）；(2) 活动列表自动 OCR 提取顶部 `ストーリー完読率`，控制台与退出结算页将「完整完成活动 + 不完整完成活动」合并为「本次任务完成活动数」，原「不完整完成活动」位替换为实时「剧情完读率」（三语同步）。全量 195 项单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.15.exe`！最新将 `_recover_from_reset_to_home()` 默认恢复窗口提升至 240 秒，并在每次有效前进步（点标题页、关登录奖励、关公告、确认下载、重登重启等）自动续期 90–120 秒（总硬上限 480 秒），避免冷重启后连续弹出多个登录奖励/公告时在活跃推进中途误超时。此前 v0.1.14 已加入会话过期死循环自动冷重启游戏与活动列表「剧情完读率」+「本次任务完成活动数」统计卡。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 

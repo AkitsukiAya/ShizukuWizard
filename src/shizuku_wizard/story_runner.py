@@ -882,7 +882,7 @@ class StoryAutomation:
                 pass
             time.sleep(1.5)
 
-    def _recover_from_reset_to_home(self, obs: Observation, *, timeout: float = 120.0) -> Observation:
+    def _recover_from_reset_to_home(self, obs: Observation, *, timeout: float = 240.0) -> Observation:
         """Recover from a date-change/title-return popup back to the game home screen.
 
         Triggered strictly by detected popups (never by wall-clock time).
@@ -891,7 +891,14 @@ class StoryAutomation:
         relaunch the game so it can obtain a fresh session token cleanly.
         """
         self.log("reset-recovery-start", kind=obs.kind, frame=obs.path.name)
-        deadline = time.monotonic() + timeout
+        started_at = time.monotonic()
+        hard_deadline = started_at + max(timeout * 2.0, 480.0)
+        deadline = started_at + timeout
+
+        def _extend_deadline(extra: float = 90.0) -> None:
+            nonlocal deadline
+            deadline = min(hard_deadline, max(deadline, time.monotonic() + extra))
+
         current = obs
         unknown_streak = 0
         reset_dialog_taps = 0
@@ -913,11 +920,13 @@ class StoryAutomation:
             if current.kind == "network_error_dialog":
                 unknown_streak = 0
                 self._handle_network_error(current)
+                _extend_deadline(90.0)
                 current = self.observe("reset-recovery-after-net")
                 continue
             if current.kind == "download_dialog":
                 unknown_streak = 0
                 self._accept_download_dialog(current)
+                _extend_deadline(120.0)
                 current = self.observe("reset-recovery-after-dl")
                 continue
             if current.kind in {"downloading", "loading"}:
@@ -952,7 +961,7 @@ class StoryAutomation:
                     reset_dialog_taps = 0
                     unknown_streak = 0
                     tapped_title = False
-                    deadline = max(deadline, time.monotonic() + timeout)
+                    _extend_deadline(max(timeout, 240.0))
                     time.sleep(4.0)
                     self._wait_for_landscape_after_restart()
                     current = self.observe("reset-recovery-after-restart")
@@ -988,17 +997,20 @@ class StoryAutomation:
                 tx, ty = (start_lbl.cx, start_lbl.cy) if start_lbl is not None else safe_story_tap(current.image.size)
                 self.client.tap(tx, ty)
                 self.log("reset-title-tap", x=tx, y=ty)
+                _extend_deadline(120.0)
                 time.sleep(3.0)
                 current = self.observe("reset-recovery-after-title")
                 continue
             if current.kind == "reward":
                 unknown_streak = 0
                 self._dismiss_reward(current)
+                _extend_deadline(90.0)
                 current = self.observe("reset-recovery-after-reward")
                 continue
             if current.kind == "notice_dialog":
                 unknown_streak = 0
                 self._dismiss_notice_dialog(current)
+                _extend_deadline(90.0)
                 current = self.observe("reset-recovery-after-notice")
                 continue
             # Dismiss common post-login notices / daily login bonuses safely.
@@ -1009,6 +1021,7 @@ class StoryAutomation:
                 unknown_streak = 0
                 self.client.tap(close_btn.cx, close_btn.cy)
                 self.log("reset-login-overlay-tap", text=close_btn.text, x=close_btn.cx, y=close_btn.cy)
+                _extend_deadline(90.0)
                 time.sleep(1.5)
                 current = self.observe("reset-recovery-after-overlay")
                 continue
