@@ -326,6 +326,7 @@ class RunOutcome:
     at_home: bool
     skipped_current_chapter: bool = False
     partial_events: int = 0
+    completion_rate: str | None = None
     battery_text: str | None = None
     slept_after_finish: bool = False
 
@@ -2606,6 +2607,7 @@ class StoryAutomation:
             at_home=at_home,
             skipped_current_chapter=skipped_current_chapter,
             partial_events=partial,
+            completion_rate=self._last_completion_rate,
         )
         return RunOutcome(
             completed_events=self.progress.completed_events,
@@ -2614,6 +2616,7 @@ class StoryAutomation:
             at_home=at_home,
             skipped_current_chapter=skipped_current_chapter,
             partial_events=partial,
+            completion_rate=self._last_completion_rate,
         )
 
     def _conclude_at_list(self, reason: str, *, finished: bool) -> RunOutcome:

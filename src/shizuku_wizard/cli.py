@@ -448,6 +448,7 @@ def _cmd_run(layout: Paths, args: argparse.Namespace) -> int:
         at_home=result.at_home,
         skipped_current_chapter=result.skipped_current_chapter,
         partial_events=result.partial_events,
+        completion_rate=result.completion_rate,
         battery_text=result.battery_text,
         slept_after_finish=result.slept_after_finish,
         explicit_key=bark_key,

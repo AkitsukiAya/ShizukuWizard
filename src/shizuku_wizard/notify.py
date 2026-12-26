@@ -139,18 +139,18 @@ def format_progress_line(
     partial_events: int = 0,
 ) -> str | None:
     """Return a progress line tailored to each goal mode."""
+    total_events = completed_events + partial_events
     if goal_mode == "events" and goal_count > 0:
-        return t("notify.progress_events", events=completed_events, count=goal_count)
+        return t("notify.progress_events", events=total_events, count=goal_count)
     if goal_mode == "chapters" and goal_count > 0:
         return t(
             "notify.progress_chapters",
             chapters=completed_chapters,
             count=goal_count,
-            events=completed_events,
-            partial=partial_events,
+            events=total_events,
         )
     if goal_mode == "all":
-        return t("notify.progress_all", events=completed_events)
+        return t("notify.progress_all", events=total_events)
     return None
 
 
@@ -230,6 +230,7 @@ def notify_run_summary(
     at_home: bool,
     skipped_current_chapter: bool = False,
     partial_events: int = 0,
+    completion_rate: str | None = None,
     battery_text: str | None = None,
     slept_after_finish: bool = False,
     explicit_key: str | None = None,
@@ -257,32 +258,32 @@ def notify_run_summary(
         title = t("notify.run_title_error")
         level = "timeSensitive"
 
+    total_events = completed_events + partial_events
     if goal_mode == "chapters":
         summary_line = t(
             "notify.run_summary_chapters",
             chapters=completed_chapters,
-            events=completed_events,
-            partial=partial_events,
+            events=total_events,
         )
     else:
-        partial_suffix = (
-            t("notify.run_summary_partial_suffix", partial=partial_events) if partial_events > 0 else ""
-        )
-        summary_line = t("notify.run_summary_events", events=completed_events, partial_suffix=partial_suffix)
+        summary_line = t("notify.run_summary_events", events=total_events)
 
     lines = [
         t("notify.run_goal_line", goal=goal_label),
         summary_line,
     ]
-    progress_line = format_progress_line(
-        goal_mode=goal_mode,
-        goal_count=goal_count,
-        completed_events=completed_events,
-        completed_chapters=completed_chapters,
-        partial_events=partial_events,
-    )
-    if progress_line:
-        lines.append(progress_line)
+    if completion_rate:
+        lines.append(t("notify.event_done_completion_rate", rate=completion_rate))
+    if goal_mode != "all":
+        progress_line = format_progress_line(
+            goal_mode=goal_mode,
+            goal_count=goal_count,
+            completed_events=completed_events,
+            completed_chapters=completed_chapters,
+            partial_events=partial_events,
+        )
+        if progress_line:
+            lines.append(progress_line)
     if battery_text:
         lines.append(t("notify.event_done_device", battery=battery_text))
     if stop_reason == "low_battery":

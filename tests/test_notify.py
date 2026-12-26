@@ -188,12 +188,12 @@ def test_event_completed_and_summary_notifications_hide_progress_in_all_mode(mon
     # Infinite ('all') mode reports completed events count without a target denominator.
     assert "活动A" in sent[1]["body"]
     assert "活动B" in sent[1]["body"]
-    assert "累计已完读：1 个活动" in sent[1]["body"]
+    assert "本次任务完成活动数：1 个" in sent[1]["body"]
     assert "当前完成进度" not in sent[1]["body"]
 
-    # Manual stop summary includes outcome, progress, partial events, and SKIP cleanup note.
-    assert "本次成果：完成 3 个章节，完整完成 1 个活动，不完整完成 1 个活动" in sent[2]["body"]
-    assert "3/5 个章节（完整完成 1 个活动，不完整完成 1 个活动）" in sent[2]["body"]
+    # Manual stop summary includes combined total events and SKIP cleanup note.
+    assert "本次任务完成：3 个章节，共完成 2 个活动" in sent[2]["body"]
+    assert "3/5 个章节（共完成 2 个活动）" in sent[2]["body"]
     assert "已用 SKIP 结束当前章" in sent[2]["body"]
 
 

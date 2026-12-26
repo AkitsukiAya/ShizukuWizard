@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-26 13:45（北京时间，UTC+8）  
+> 最后更新：2026-12-26 13:52（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.17.exe`！最新紧急修复 `story_menu`（故事入口页）因同时含「サイドストーリー」被误判为 World Link `chapter_list` 导致在主页与故事入口页之间来回按返回键死循环的 Bug（将 `story_menu` 判定提前至 `chapter_list` 之前，并要求 `world_link_tab` 必须命中 `イベントストーリ` 而非单独命中 `サイドストーリ`）。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.18.exe`！最新将 Bark 任务结束/停止提醒（`notify_run_summary`）与活动切换播报统一对齐为「本次任务完成活动数」（完整+不完整合并）与「当前剧情完读率」两项指标（三语同步）。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 

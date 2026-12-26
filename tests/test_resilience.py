@@ -981,6 +981,36 @@ def test_notify_event_completed_includes_story_completion_rate(monkeypatch) -> N
     assert "48%" in captured[0]["body"]
 
 
+def test_notify_run_summary_reports_total_events_and_completion_rate(monkeypatch) -> None:
+    from shizuku_wizard import notify
+
+    captured: list[dict[str, str]] = []
+
+    def fake_send(_cfg, *, title: str, body: str, level: str = "active") -> tuple[bool, str]:
+        captured.append({"title": title, "body": body, "level": level})
+        return True, "ok"
+
+    monkeypatch.setattr(notify, "send_bark_notification", fake_send)
+    ok = notify.notify_run_summary(
+        Paths.discover().work,
+        stop_reason="user_stopped",
+        goal_label="无限循环",
+        goal_mode="all",
+        goal_count=0,
+        completed_events=3,
+        completed_chapters=24,
+        at_home=True,
+        partial_events=2,
+        completion_rate="49%",
+        explicit_key="FAKE_KEY_FOR_UNIT_TEST",
+    )
+    assert ok is True
+    assert len(captured) == 1
+    body = captured[0]["body"]
+    assert "5" in body
+    assert "49%" in body
+
+
 def test_story_menu_with_side_story_is_not_misclassified_as_chapter_list() -> None:
     blank = Image.new("RGB", (2388, 1080), "white")
     obs = Observation(
