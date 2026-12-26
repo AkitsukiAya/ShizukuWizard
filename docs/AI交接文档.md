@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-26 14:40（北京时间，UTC+8）  
+> 最后更新：2026-12-26 23:55（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.20.exe`！最新修复主动停止时点击 SKIP 确认并关闭奖励弹窗后，因 `_dismiss_reward()` 未返回已切回的 `chapter_list` 画面且 25 秒硬倒计时已到而误报「未确认回到章节列表」的 Bug（`_dismiss_reward()` 现直接返回关闭后的 `Observation`，`_confirm_user_stop_skip()` 立即识别并延长等待窗口至 40s + 关奖励后自动续期 20s）。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.21.exe`！最新修复剧情中单帧灯光闪烁/渐变偶尔把右上角三点按钮瞬时误判为 `other_button` 导致提前结束阅读并报「正常阅读已停止，但画面仍在剧情中」的 Bug：现在 `read_until_not_story()` 要求连续 2 帧命中 `other_button` 才退出阅读（单帧闪烁仅暂停点击、下一帧恢复即无缝继续），且即便触发 `left_story` 后结算发现仍在剧情中也会通过 `_ResumeReadingAfterLongTransition` 自动续读而非中止长挂机。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 

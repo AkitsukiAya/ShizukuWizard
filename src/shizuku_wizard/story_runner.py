@@ -2128,6 +2128,7 @@ class StoryAutomation:
             "last_image": None,
             "error": None,
             "samples": 0,
+            "other_button_streak": 0,
         }
         monitor_stop = threading.Event()
 
@@ -2152,6 +2153,10 @@ class StoryAutomation:
                             shared["last_change_ts"] = now_mon
                         shared["error"] = None
                         shared["samples"] = int(shared["samples"]) + 1
+                        if kind == "other_button":
+                            shared["other_button_streak"] = int(shared["other_button_streak"]) + 1
+                        else:
+                            shared["other_button_streak"] = 0
                 except Exception as exc:  # noqa: BLE001 - reported in the main thread
                     with state_lock:
                         shared["error"] = f"{type(exc).__name__}: {exc}"
@@ -2248,6 +2253,7 @@ class StoryAutomation:
                     samples = int(shared["samples"])
                     last_change_ts = float(shared["last_change_ts"])
                     last_img = shared["last_image"]
+                    other_button_streak = int(shared["other_button_streak"])
                 if error:
                     status = "error"
                     raise StoryAutomationError(t("runner.err_watcher_failed", error=error))
@@ -2322,7 +2328,7 @@ class StoryAutomation:
                 if samples == 0:
                     time.sleep(0.02)
                     continue
-                if kind == "other_button":
+                if kind == "other_button" and other_button_streak >= 2:
                     last_kind = kind
                     self.log("not-story", kind=kind, taps=len(tap_times))
                     break
@@ -2955,7 +2961,8 @@ class StoryAutomation:
                         t("runner.err_read_unverified_status", status=result.status, path=result.screenshot)
                     )
                 can_resume = (
-                    result.status == "left_story_unknown" and resume_attempts < max_resume_attempts
+                    result.status in {"left_story_unknown", "left_story"}
+                    and resume_attempts < max_resume_attempts
                 )
                 self._allow_resume_on_story_settle = can_resume
                 try:

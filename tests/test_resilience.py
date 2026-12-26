@@ -1119,3 +1119,32 @@ def test_user_stop_skip_confirms_chapter_list_immediately_after_reward(monkeypat
     auto._active_target = 1
     auto._confirm_user_stop_skip(None)
     assert "user-stop-skip-finished" in auto.log_path.read_text(encoding="utf-8")
+
+
+def test_single_frame_other_button_flash_does_not_abort_reading(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    # Sequence: story -> single transient other_button flash -> story -> 2x real other_button exit
+    kinds = ["story", "other_button", "story", "story", "other_button", "other_button"]
+    idx = {"i": 0}
+    blank = Image.new("RGB", (2388, 1080), "white")
+
+    def fake_classify(_img: Image.Image) -> str:
+        k = kinds[min(idx["i"], len(kinds) - 1)]
+        idx["i"] += 1
+        return k
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.classify_reading_frame", fake_classify)
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, _x: int, _y: int) -> None:
+            pass
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    result = auto.read_until_not_story(continuous=False, start_chapter=1)
+    assert result.status == "left_story"
+    assert idx["i"] >= 6
