@@ -1024,3 +1024,50 @@ def test_story_menu_with_side_story_is_not_misclassified_as_chapter_list() -> No
         path=Path("story_menu.png"),
     )
     assert obs.kind == "story_menu"
+
+
+def test_world_link_inventory_does_not_inherit_previous_event_plan_title(monkeypatch) -> None:
+    from shizuku_wizard.event_catalog import EventCatalog, EventCatalogEntry
+    from shizuku_wizard.reading_plan import ReadingPlan
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (2388, 1080), "white")
+    wl_lines = [
+        OcrLine("水底", 0.99, 283, 896, 172, 97),
+        OcrLine("オープニング", 0.99, 1261, 308, 201, 41),
+        OcrLine("25時、ナイトコードで。", 0.99, 1263, 349, 353, 41),
+        OcrLine("イベントストーリー", 0.99, 1320, 137, 252, 34),
+        OcrLine("サイドストーリ", 0.99, 1761, 137, 201, 34),
+    ]
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def swipe(self, *_args: int) -> None:
+            pass
+
+    class FakeOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            return wl_lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    auto._event_catalog = EventCatalog(
+        [
+            EventCatalogEntry(event_id=101, name="君が主役の物語を", episode_titles=["いざ新天地へ！", "第2話"]),
+            EventCatalogEntry(event_id=112, name="水底に影を探して", episode_titles=["25時、ナイトコードで。", "進みたい、進めない"]),
+        ]
+    )
+    # Previous event's plan is still attached when re-entering a new World Link event
+    auto.plan = ReadingPlan.from_inventory(
+        device="fake:5555",
+        event_title="君が主役の物語を",
+        statuses={1: "read"},
+        visual_order=[1],
+    )
+    auto._pending_event_title = "水影 CO"
+
+    plan, _obs = auto._scan_inventory()
+    assert plan.event_title == "水底に影を探して"

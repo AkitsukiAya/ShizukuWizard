@@ -1515,17 +1515,20 @@ class StoryAutomation:
             return []
 
         subtitles = [sub.text.strip() for _hdr, sub in pairs]
-        logo_hint = getattr(self, "_pending_event_title", "") or ""
-        if getattr(self, "plan", None) is not None and self.plan.event_title:
-            logo_hint = self.plan.event_title
+        logo_hint = str(getattr(self, "_pending_event_title", "") or "").strip()
         if not logo_hint:
             logo_hint = event_logo_from_chapter_list_lines(obs.lines, obs.image.size)
+        if (
+            not logo_hint
+            and not getattr(self, "_scanning_inventory", False)
+            and getattr(self, "plan", None) is not None
+            and self.plan.event_title
+        ):
+            logo_hint = self.plan.event_title
         resolved_event = self._resolve_official_event_title(
             logo_hint=logo_hint,
             chapter_subtitles=subtitles,
         ) or logo_hint
-        if resolved_event and resolved_event != getattr(self, "_pending_event_title", ""):
-            self._pending_event_title = resolved_event
         catalog = getattr(self, "_event_catalog", None)
 
         chapter_banners: list[tuple[int, OcrLine]] = []
@@ -1613,7 +1616,14 @@ class StoryAutomation:
         from the list. Therefore this records only what is actually visible
         and must not require consecutive numbers 1..N.
         """
-        obs = self._normalise_list_top()
+        self._scanning_inventory = True
+        try:
+            obs = self._normalise_list_top()
+            return self._scan_inventory_body(obs)
+        finally:
+            self._scanning_inventory = False
+
+    def _scan_inventory_body(self, obs: Observation) -> tuple[ReadingPlan, Observation]:
         statuses: dict[int, str] = {}
         visual_order: list[int] = []
         title_votes: Counter[str] = Counter()

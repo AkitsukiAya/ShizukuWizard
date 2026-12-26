@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-26 13:52（北京时间，UTC+8）  
+> 最后更新：2026-12-26 14:28（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.18.exe`！最新将 Bark 任务结束/停止提醒（`notify_run_summary`）与活动切换播报统一对齐为「本次任务完成活动数」（完整+不完整合并）与「当前剧情完读率」两项指标（三语同步）。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.19.exe`！最新修复连续阅读切入下一个 World Link 活动时，`_ordered_chapter_lines()` 错误优先读取上一场旧活动 `self.plan.event_title` 并反向覆盖 `self._pending_event_title` 的 Bug（导致新活动被误判为上一场活动并套用上一场活动的章节名）。现在盘点阶段完全隔离旧 `self.plan`，且 `_ordered_chapter_lines()` 保持纯只读不再篡改 `_pending_event_title`。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 
