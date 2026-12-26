@@ -1197,7 +1197,7 @@ class StoryAutomation:
                 return
         raise StoryAutomationError(t("runner.err_notice_stuck", path=obs.path))
 
-    def _dismiss_reward(self, obs: Observation) -> None:
+    def _dismiss_reward(self, obs: Observation) -> Observation:
         """Dismiss known reward overlays conservatively; check again before each tap."""
         self.log("reward-seen", frame=obs.path.name)
         for _ in range(10):
@@ -1211,7 +1211,7 @@ class StoryAutomation:
             time.sleep(0.9)
             obs = self.observe("after-reward-tap")
             if obs.kind != "reward":
-                return
+                return obs
         raise StoryAutomationError(t("runner.err_reward_stuck", path=obs.path))
 
     def _unit_sidebar_label(self, obs: Observation) -> OcrLine | None:
@@ -3129,15 +3129,20 @@ class StoryAutomation:
             self.client.tap(*confirm_pos)
             self.log("user-stop-skip-confirm-tap", attempt=attempt, x=confirm_pos[0], y=confirm_pos[1])
             tapped_at = time.monotonic()
+            deadline = tapped_at + 40.0
             retry = False
-            while time.monotonic() - tapped_at < 25.0:
+            while time.monotonic() < deadline:
                 time.sleep(0.65)
                 next_obs = self.observe("after-user-stop-skip-confirm")
                 if next_obs.kind == "chapter_list":
                     self.log("user-stop-skip-finished", frame=next_obs.path.name)
                     return
                 if next_obs.kind == "reward":
-                    self._dismiss_reward(next_obs)
+                    after_reward = self._dismiss_reward(next_obs)
+                    if after_reward.kind == "chapter_list":
+                        self.log("user-stop-skip-finished", frame=after_reward.path.name)
+                        return
+                    deadline = max(deadline, time.monotonic() + 20.0)
                     continue
                 if next_obs.kind == "skip_confirm" and time.monotonic() - tapped_at >= 2.4:
                     # A missed animation-frame tap was observed before. Retry

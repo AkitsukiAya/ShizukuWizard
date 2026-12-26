@@ -1071,3 +1071,51 @@ def test_world_link_inventory_does_not_inherit_previous_event_plan_title(monkeyp
 
     plan, _obs = auto._scan_inventory()
     assert plan.event_title == "水底に影を探して"
+
+
+def test_user_stop_skip_confirms_chapter_list_immediately_after_reward(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    blank = Image.new("RGB", (2388, 1080), "white")
+    # Simulate clock jumping past 25s while reward is dismissed, so only checking
+    # _dismiss_reward()'s returned observation succeeds.
+    clock = {"t": 100.0}
+
+    def fake_monotonic() -> float:
+        return clock["t"]
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.monotonic", fake_monotonic)
+
+    frames = [
+        [
+            OcrLine("以下のアイテムを受け取りました。", 0.99, 800, 120, 600, 40),
+            OcrLine("OK", 0.99, 1140, 960, 100, 44),
+        ],
+        [
+            OcrLine("イベントストーリー", 0.99, 1320, 137, 252, 34),
+            OcrLine("サイドストーリ", 0.99, 1761, 137, 201, 34),
+        ],
+    ]
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+        def tap(self, _x: int, _y: int) -> None:
+            clock["t"] += 22.0
+
+    class FakeOcr:
+        def __init__(self) -> None:
+            self.idx = 0
+
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = frames[min(self.idx, len(frames) - 1)]
+            self.idx += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    auto._in_user_cleanup = True
+    auto._active_target = 1
+    auto._confirm_user_stop_skip(None)
+    assert "user-stop-skip-finished" in auto.log_path.read_text(encoding="utf-8")
