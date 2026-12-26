@@ -979,3 +979,18 @@ def test_notify_event_completed_includes_story_completion_rate(monkeypatch) -> N
     assert ok is True
     assert len(captured) == 1
     assert "48%" in captured[0]["body"]
+
+
+def test_story_menu_with_side_story_is_not_misclassified_as_chapter_list() -> None:
+    blank = Image.new("RGB", (2388, 1080), "white")
+    obs = Observation(
+        image=blank,
+        lines=[
+            OcrLine("メイン / イベント", 0.99, 340, 240, 500, 60),
+            OcrLine("ストーリー", 0.99, 340, 320, 320, 60),
+            OcrLine("サイドストーリー", 0.99, 340, 740, 360, 60),
+            OcrLine("RECOMMEND", 0.99, 1640, 170, 260, 40),
+        ],
+        path=Path("story_menu.png"),
+    )
+    assert obs.kind == "story_menu"

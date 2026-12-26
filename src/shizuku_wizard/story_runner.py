@@ -234,8 +234,10 @@ class Observation:
             return "story_pause_menu"
         if any_term(self.lines, "開催順", "ストーリー完読率", "完読率"):
             return "event_list"
+        if "RECOMMEND" in upper or any_term(self.lines, "メイン／イベント", "メインイベント"):
+            return "story_menu"
         chapter_title = any(re.search(r"第\s*[0-9０-９]+\s*話", line.text) for line in self.lines)
-        world_link_tab = any_term(self.lines, "イベントストーリ", "サイドストーリ")
+        world_link_tab = any_term(self.lines, "イベントストーリ")
         world_link_body = any_term(
             self.lines, "サイドストーリ", "CHAPTER", "オープニング", "エンディング", "フィナーレ"
         )
@@ -245,8 +247,6 @@ class Observation:
         )
         if any_term(self.lines, "全話読む") or chapter_title or world_link_list:
             return "chapter_list"
-        if "RECOMMEND" in upper or any_term(self.lines, "メイン／イベント", "メインイベント"):
-            return "story_menu"
         if any_term(self.lines, "ガチャ", "メンバー", "ライブ", "マイセカイ") and "GACHA" in upper:
             return "home"
         if "NOWLOADING" in upper or "LOADING" in upper or any_term(self.lines, "ロード中", "読み込み中"):

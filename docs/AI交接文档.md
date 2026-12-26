@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-26 13:40（北京时间，UTC+8）  
+> 最后更新：2026-12-26 13:45（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.16.exe`！最新在每次活动读完切换时的 Bark 进度通知（`notify_event_completed`）中加入「当前剧情完读率」（三语同步）。此前 v0.1.14–v0.1.15 已加入会话过期死循环自动冷重启游戏、跨天/重启恢复窗口动态续期（240s 默认 + 每步续期 90–120s / 480s 上限），以及控制台「本次任务完成活动数」+「剧情完读率」统计卡。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.17.exe`！最新紧急修复 `story_menu`（故事入口页）因同时含「サイドストーリー」被误判为 World Link `chapter_list` 导致在主页与故事入口页之间来回按返回键死循环的 Bug（将 `story_menu` 判定提前至 `chapter_list` 之前，并要求 `world_link_tab` 必须命中 `イベントストーリ` 而非单独命中 `サイドストーリ`）。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 
