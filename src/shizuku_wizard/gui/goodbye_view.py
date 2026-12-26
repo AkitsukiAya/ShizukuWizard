@@ -154,6 +154,7 @@ class GoodbyeView(QWidget):
         completed_chapters: int,
         completed_events: int,
         partial_events: int,
+        story_completion_rate: str = "--",
         restored_timeout_ms: int | None,
     ) -> None:
         while self._stats_row.count():
@@ -161,16 +162,17 @@ class GoodbyeView(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
+        total_events = completed_events + partial_events
         if mode == "chapters":
             items = [
                 (str(completed_chapters), t("home.progress.stat_chapters")),
-                (str(completed_events), t("home.progress.stat_full_events")),
-                (str(partial_events), t("home.progress.stat_partial_events")),
+                (str(total_events), t("home.progress.stat_total_events")),
+                (story_completion_rate or "--", t("home.progress.stat_completion_rate")),
             ]
         else:
             items = [
-                (str(completed_events), t("home.progress.stat_full_events")),
-                (str(partial_events), t("home.progress.stat_partial_events")),
+                (str(total_events), t("home.progress.stat_total_events")),
+                (story_completion_rate or "--", t("home.progress.stat_completion_rate")),
             ]
 
         for num, lbl in items:

@@ -157,8 +157,8 @@
       "current_chapter_titled": "Current Chapter: Ep. {chapter} · {title}",
       "current_chapter_only": "Current Chapter: Ep. {chapter}",
       "stat_chapters": "Chapters Finished",
-      "stat_full_events": "Full Events Completed",
-      "stat_partial_events": "Partial Events",
+      "stat_total_events": "Events Completed",
+      "stat_completion_rate": "Completion Rate",
       "empty_feed": "Click \"Start Task\" on the left to see key progress updates and notifications here."
     }
   },
@@ -287,6 +287,7 @@
     "event_confirmed_default": "Completed event \"{title}\"",
     "event_fallback_title": "1 event",
     "reset_recovery_start": "Detected daily reset / title return — logging back in automatically…",
+    "reset_app_restart": "Session-expired dialog loop detected — restarting the game automatically to recover…",
     "reset_recovery_reached_home": "Auto re-login complete. Returned to game home screen and resuming task.",
     "download_dialog_seen": "Detected additional data download prompt — confirming automatically…",
     "notice_dialog_seen": "Detected in-game notice popup — closing automatically…",

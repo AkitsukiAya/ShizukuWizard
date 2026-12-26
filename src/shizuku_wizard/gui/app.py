@@ -271,6 +271,7 @@ class ShizukuWindow(QMainWindow):
             completed_chapters=int(summary.get("completed_chapters", 0)),
             completed_events=int(summary.get("completed_events", 0)),
             partial_events=int(summary.get("partial_events", 0)),
+            story_completion_rate=str(summary.get("story_completion_rate") or "--"),
             restored_timeout_ms=summary.get("restored_timeout_ms"),
         )
         self._stack.setCurrentIndex(2)

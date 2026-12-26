@@ -785,3 +785,170 @@ def test_resolve_title_priority_logo_first_then_progressive_chapter_narrowing() 
 
     # 4) Exact slot check: Ch.2 '日常' uniquely identifies Gamma Story
     assert cat.resolve_title(logo_hint="", chapter_subtitles_by_number={2: "日常"}) == "Gamma Story"
+
+
+def test_session_expired_dialog_loop_restarts_app_and_recovers(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+    landscape = Image.new("RGB", (1920, 1080), "white")
+    portrait = Image.new("RGB", (1080, 1920), "black")
+    session_expired_lines = [
+        OcrLine("セッションの有効期限が切れています。", 0.99, 680, 440, 560, 40),
+        OcrLine("タイトルへ戻ります。", 0.99, 780, 490, 360, 40),
+        OcrLine("OK", 0.99, 910, 630, 100, 44),
+    ]
+    # Frame sequence:
+    # 0..3: 4x session-expired dialog loop (OK taps 1..3 fail to clear it; 4th triggers app restart)
+    # 4: after restart -> title screen
+    # 5: home screen
+    # 6: event_list
+    frames = [
+        session_expired_lines,
+        session_expired_lines,
+        session_expired_lines,
+        session_expired_lines,
+        [OcrLine("TAP TO START", 0.99, 780, 880, 360, 42)],
+        [
+            OcrLine("ガチャ", 0.99, 800, 960, 100, 40),
+            OcrLine("GACHA", 0.99, 800, 1000, 100, 30),
+            OcrLine("ストーリー", 0.99, 1220, 960, 150, 40),
+        ],
+        [OcrLine("開催順", 0.99, 1400, 80, 120, 36)],
+    ]
+    taps: list[tuple[int, int]] = []
+    restarts: list[str] = []
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def __init__(self) -> None:
+            self._after_restart_shots = 0
+
+        def screenshot(self) -> Image.Image:
+            # Simulate 1 transient portrait launcher frame right after app restart
+            if restarts and self._after_restart_shots == 0:
+                self._after_restart_shots += 1
+                return portrait
+            return landscape
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+        def restart_app(self, package: str) -> bool:
+            restarts.append(package)
+            return True
+
+    class FakeOcr:
+        def __init__(self) -> None:
+            self.idx = 0
+
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            lines = frames[min(self.idx, len(frames) - 1)]
+            self.idx += 1
+            return lines
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    obs = auto.ensure_event_list()
+    assert obs.kind == "event_list"
+    assert restarts == ["com.sega.pjsekai"]
+    log_text = auto.log_path.read_text(encoding="utf-8")
+    assert "reset-app-restart" in log_text
+    assert "reset-recovery-reached-home" in log_text
+
+
+def test_adb_client_restart_app_uses_force_stop_and_monkey(monkeypatch) -> None:
+    monkeypatch.setattr("shizuku_wizard.device_io.time.sleep", lambda _s: None)
+    layout = Paths.discover()
+    client = AdbClient(layout, "192.0.2.10:5555", reconnect_backoffs=())
+    cmds: list[tuple[str, ...]] = []
+
+    def fake_shell(args: tuple[str, ...], timeout: float = 20.0) -> str:
+        cmds.append(tuple(args))
+        return "Events injected: 1\n"
+
+    client.shell = fake_shell  # type: ignore[method-assign]
+    assert client.restart_app("com.sega.pjsekai") is True
+    assert cmds[0] == ("am", "force-stop", "com.sega.pjsekai")
+    assert cmds[1][:4] == ("monkey", "-p", "com.sega.pjsekai", "-c")
+
+
+def test_observation_recognizes_session_expired_even_without_return_to_title_line() -> None:
+    blank = Image.new("RGB", (1920, 1080), "white")
+    obs = Observation(
+        image=blank,
+        lines=[OcrLine("セッションの有効期限が切れています。", 0.99, 680, 440, 560, 40)],
+        path=Path("frame.png"),
+    )
+    assert obs.kind == "daily_reset_dialog"
+
+
+def test_extract_story_completion_rate_and_observe_emission() -> None:
+    from shizuku_wizard.story_runner import extract_story_completion_rate
+
+    blank = Image.new("RGB", (2388, 1080), "white")
+    obs = Observation(
+        image=blank,
+        lines=[
+            OcrLine("ストーリー完読率", 1.0, 1198, 19, 182, 34),
+            OcrLine("48%", 1.0, 1226, 53, 127, 55),
+            OcrLine("開催順", 1.0, 1970, 45, 94, 36),
+        ],
+        path=Path("ev.png"),
+    )
+    assert obs.kind == "event_list"
+    assert extract_story_completion_rate(obs) == "48%"
+
+    # Inline percentage + fallback without label + out-of-range rejection
+    inline_obs = Observation(
+        image=blank,
+        lines=[OcrLine("ストーリー完読率 100%", 0.99, 1180, 30, 260, 40)],
+        path=Path("ev2.png"),
+    )
+    assert extract_story_completion_rate(inline_obs) == "100%"
+
+    fallback_obs = Observation(
+        image=blank,
+        lines=[OcrLine("73%", 0.99, 1226, 53, 127, 55)],
+        path=Path("ev3.png"),
+    )
+    assert extract_story_completion_rate(fallback_obs) == "73%"
+
+    bad_obs = Observation(
+        image=blank,
+        lines=[
+            OcrLine("ストーリー完読率", 1.0, 1198, 19, 182, 34),
+            OcrLine("999%", 1.0, 1226, 53, 127, 55),
+        ],
+        path=Path("ev4.png"),
+    )
+    assert extract_story_completion_rate(bad_obs) is None
+
+    # Verify StoryAutomation.observe() logs story-completion-rate once per change
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return blank
+
+    class FakeOcr:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            self.calls += 1
+            pct = "48%" if self.calls <= 2 else "49%"
+            return [
+                OcrLine("ストーリー完読率", 1.0, 1198, 19, 182, 34),
+                OcrLine(pct, 1.0, 1226, 53, 127, 55),
+                OcrLine("開催順", 1.0, 1970, 45, 94, 36),
+            ]
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    auto.observe("ev-1")
+    auto.observe("ev-2")
+    auto.observe("ev-3")
+    lines = [
+        line for line in auto.log_path.read_text(encoding="utf-8").splitlines() if "story-completion-rate" in line
+    ]
+    assert len(lines) == 2
+    assert '"rate": "48%"' in lines[0]
+    assert '"rate": "49%"' in lines[1]

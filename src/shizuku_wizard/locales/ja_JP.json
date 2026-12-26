@@ -157,8 +157,8 @@
       "current_chapter_titled": "現在のチャプター：第 {chapter} 話 · {title}",
       "current_chapter_only": "現在のチャプター：第 {chapter} 話",
       "stat_chapters": "完了した話数",
-      "stat_full_events": "完全読了イベント",
-      "stat_partial_events": "一部読了イベント",
+      "stat_total_events": "今回読了イベント数",
+      "stat_completion_rate": "ストーリー完読率",
       "empty_feed": "左の「タスク開始」をクリックすると、主要な進捗と通知がここに表示されます。"
     }
   },
@@ -287,6 +287,7 @@
     "event_confirmed_default": "イベント「{title}」を完全読了",
     "event_fallback_title": "1 イベント",
     "reset_recovery_start": "日付変更またはタイトル復帰を検出しました。自動再ログイン中……",
+    "reset_app_restart": "セッション期限切れダイアログのループを検出したため、アプリを再起動して復旧中……",
     "reset_recovery_reached_home": "自動再ログイン完了。ホーム画面に戻りタスクを再開します。",
     "download_dialog_seen": "追加データダウンロード確認を検出しました。自動承認中……",
     "notice_dialog_seen": "お知らせポップアップを検出しました。自動で閉じています……",

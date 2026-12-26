@@ -373,6 +373,34 @@ class AdbClient:
         except DeviceError:
             return False
 
+    def restart_app(self, package: str, *, settle_seconds: float = 1.5) -> bool:
+        """Force-stop ``package`` and relaunch its main launcher activity via ADB."""
+        try:
+            self.shell(("am", "force-stop", package), timeout=15.0)
+        except DeviceError:
+            return False
+        if settle_seconds > 0:
+            time.sleep(settle_seconds)
+        try:
+            out = self.shell(
+                ("monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"),
+                timeout=15.0,
+            )
+            if "No activities found" not in out:
+                return True
+        except DeviceError:
+            pass
+        # Fallback: resolve launcher component and start explicitly.
+        try:
+            resolved = self.shell(("cmd", "package", "resolve-activity", "--brief", package), timeout=15.0)
+            lines = [line.strip() for line in resolved.splitlines() if "/" in line]
+            if lines:
+                self.shell(("am", "start", "-n", lines[-1]), timeout=15.0)
+                return True
+        except DeviceError:
+            pass
+        return False
+
 
 def wireless_services(layout: Paths) -> list[MdnsService]:
     """Ask ADB's own mDNS discovery for currently advertised wireless-debug ports."""

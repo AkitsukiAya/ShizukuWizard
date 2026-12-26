@@ -157,8 +157,8 @@
       "current_chapter_titled": "当前章节：第 {chapter} 话 · {title}",
       "current_chapter_only": "当前章节：第 {chapter} 话",
       "stat_chapters": "已完成章节",
-      "stat_full_events": "完整完成活动",
-      "stat_partial_events": "不完整完成活动",
+      "stat_total_events": "本次任务完成活动数",
+      "stat_completion_rate": "剧情完读率",
       "empty_feed": "点击左侧「开始任务」后，关键进度与通知会显示在这里。"
     }
   },
@@ -287,6 +287,7 @@
     "event_confirmed_default": "已完整读完活动「{title}」",
     "event_fallback_title": "1 个活动",
     "reset_recovery_start": "检测到跨天/返回标题，正在自动重新登录……",
+    "reset_app_restart": "检测到会话过期弹窗循环卡死，正在自动重启游戏以恢复……",
     "reset_recovery_reached_home": "跨天自动重登完成，已回到游戏主页，继续任务。",
     "download_dialog_seen": "检测到游戏追加数据下载提示，已自动确认下载……",
     "notice_dialog_seen": "检测到游戏公告弹窗，正在自动关闭……",

@@ -88,6 +88,9 @@ DIALOGUE_MATCH_INTERVAL_SECONDS = 6.0
 DIALOGUE_MATCH_FAST_INTERVAL_SECONDS = 1.5
 MAX_LIST_SCAN_PAGES = 24
 SKIP_ROW_MAX_DISTANCE = 90
+PJSK_JP_PACKAGE = "com.sega.pjsekai"
+RESET_DIALOG_LOOP_THRESHOLD = 4
+MAX_RESET_APP_RESTARTS = 2
 READING_KINDS = {"story", "narration"}
 START_ALLOWED_KINDS = {
     "home",
@@ -186,6 +189,8 @@ class Observation:
             "タイトル画面へ戻ります",
             "新しいデータが配信されました",
             "イベントが終了しました",
+            "セッションの有効期限",
+            "セッションが切れ",
         ):
             return "daily_reset_dialog"
         if any_term(
@@ -247,6 +252,58 @@ class Observation:
         if "NOWLOADING" in upper or "LOADING" in upper or any_term(self.lines, "ロード中", "読み込み中"):
             return "loading"
         return "unknown"
+
+
+_COMPLETION_RATE_RE = re.compile(r"(\d{1,3}(?:\.\d+)?)\s*[%％]")
+
+
+def extract_story_completion_rate(obs: Observation) -> str | None:
+    """Extract the top-bar ``ストーリー完読率`` percentage (e.g. ``'48%'``) from an event list frame."""
+    w, h = obs.image.size
+    header_lines = [line for line in obs.lines if line.cy <= h * 0.16]
+    if not header_lines:
+        return None
+
+    def _parse_pct(text: str) -> str | None:
+        m = _COMPLETION_RATE_RE.search(text)
+        if not m:
+            return None
+        try:
+            val = float(m.group(1))
+        except ValueError:
+            return None
+        if 0.0 <= val <= 100.0:
+            return f"{m.group(1)}%"
+        return None
+
+    label = find_line(header_lines, "完読率", "ストーリー完読", "読了率")
+    if label is not None:
+        direct = _parse_pct(label.text)
+        if direct is not None:
+            return direct
+        max_dx = max(float(label.w), w * 0.08)
+        candidates: list[tuple[float, str]] = []
+        for line in header_lines:
+            if line is label or line.cy < label.y:
+                continue
+            dx = abs(line.cx - label.cx)
+            if dx > max_dx:
+                continue
+            pct = _parse_pct(line.text)
+            if pct is not None:
+                dy = max(0.0, line.cy - label.cy)
+                candidates.append((dx + dy, pct))
+        if candidates:
+            candidates.sort(key=lambda item: item[0])
+            return candidates[0][1]
+
+    # Fallback: standalone percentage inside the top-center completion-rate badge region.
+    for line in header_lines:
+        if w * 0.44 <= line.cx <= w * 0.64 and line.cy <= h * 0.14:
+            pct = _parse_pct(line.text)
+            if pct is not None:
+                return pct
+    return None
 
 
 @dataclass(slots=True)
@@ -614,6 +671,7 @@ class StoryAutomation:
         self._event_catalog: EventCatalog | None = None
         self._preview_lock = threading.Lock()
         self._last_preview_ts = 0.0
+        self._last_completion_rate: str | None = None
         raw_dev_id = os.environ.get("SHIZUKU_WIZARD_DEVICE_ID", "").strip()
         self._preview_device_tag = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_dev_id).strip("_") if raw_dev_id else ""
 
@@ -686,6 +744,11 @@ class StoryAutomation:
         lines = self.ocr.recognize(image)
         path = self._save(image, label)
         obs = Observation(image=image, lines=lines, path=path)
+        if obs.kind == "event_list":
+            rate = extract_story_completion_rate(obs)
+            if rate is not None and rate != self._last_completion_rate:
+                self._last_completion_rate = rate
+                self.log("story-completion-rate", rate=rate)
         self._update_live_preview(image, obs.kind, force=True)
         return obs
 
@@ -806,15 +869,33 @@ class StoryAutomation:
         )
         time.sleep(3.0)
 
+    def _wait_for_landscape_after_restart(self, *, timeout: float = 25.0) -> None:
+        """Wait for Android to rotate back to landscape after cold-restarting the game."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self._check_user_stop()
+            try:
+                img = self.client.screenshot()
+                if is_supported_landscape(img.size):
+                    return
+            except Exception:  # noqa: BLE001 - transient during app cold boot
+                pass
+            time.sleep(1.5)
+
     def _recover_from_reset_to_home(self, obs: Observation, *, timeout: float = 120.0) -> Observation:
         """Recover from a date-change/title-return popup back to the game home screen.
 
         Triggered strictly by detected popups (never by wall-clock time).
+        If the game gets stuck in a client-side session-expired loop where tapping
+        OK repeatedly returns the exact same dialog, automatically force-stop and
+        relaunch the game so it can obtain a fresh session token cleanly.
         """
         self.log("reset-recovery-start", kind=obs.kind, frame=obs.path.name)
         deadline = time.monotonic() + timeout
         current = obs
         unknown_streak = 0
+        reset_dialog_taps = 0
+        app_restarts = 0
         tapped_title = obs.kind == "title_screen"
         while time.monotonic() < deadline:
             self._check_user_stop()
@@ -846,6 +927,36 @@ class StoryAutomation:
                 continue
             if current.kind == "daily_reset_dialog":
                 unknown_streak = 0
+                reset_dialog_taps += 1
+                restart_fn = getattr(self.client, "restart_app", None)
+                if (
+                    reset_dialog_taps >= RESET_DIALOG_LOOP_THRESHOLD
+                    and app_restarts < MAX_RESET_APP_RESTARTS
+                    and callable(restart_fn)
+                ):
+                    app_restarts += 1
+                    self.log(
+                        "reset-app-restart",
+                        reason="session_expired_loop",
+                        package=PJSK_JP_PACKAGE,
+                        attempt=app_restarts,
+                        dialog_taps=reset_dialog_taps,
+                    )
+                    restarted = bool(restart_fn(PJSK_JP_PACKAGE))
+                    self.log(
+                        "reset-app-restart-result",
+                        ok=restarted,
+                        package=PJSK_JP_PACKAGE,
+                        attempt=app_restarts,
+                    )
+                    reset_dialog_taps = 0
+                    unknown_streak = 0
+                    tapped_title = False
+                    deadline = max(deadline, time.monotonic() + timeout)
+                    time.sleep(4.0)
+                    self._wait_for_landscape_after_restart()
+                    current = self.observe("reset-recovery-after-restart")
+                    continue
                 btn = find_line(
                     current.lines,
                     "OK",

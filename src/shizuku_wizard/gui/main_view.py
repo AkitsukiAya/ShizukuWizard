@@ -348,6 +348,7 @@ class MainView(QWidget):
         self._completed_chapters = 0
         self._completed_events = 0
         self._partial_events = 0
+        self._story_completion_rate = "--"
         self._current_event_title = ""
         self._raw_logs: deque[str] = deque(maxlen=600)
         self._summary_logs: deque[str] = deque(maxlen=200)
@@ -1140,16 +1141,17 @@ class MainView(QWidget):
                 w.setParent(None)
                 w.deleteLater()
 
+        total_events = self._completed_events + self._partial_events
         if self._selected_mode == "chapters":
             items = [
                 (str(self._completed_chapters), t("home.progress.stat_chapters")),
-                (str(self._completed_events), t("home.progress.stat_full_events")),
-                (str(self._partial_events), t("home.progress.stat_partial_events")),
+                (str(total_events), t("home.progress.stat_total_events")),
+                (self._story_completion_rate, t("home.progress.stat_completion_rate")),
             ]
         else:
             items = [
-                (str(self._completed_events), t("home.progress.stat_full_events")),
-                (str(self._partial_events), t("home.progress.stat_partial_events")),
+                (str(total_events), t("home.progress.stat_total_events")),
+                (self._story_completion_rate, t("home.progress.stat_completion_rate")),
             ]
         for num, lbl in items:
             box = QFrame()
@@ -1282,6 +1284,7 @@ class MainView(QWidget):
         self._completed_chapters = 0
         self._completed_events = 0
         self._partial_events = 0
+        self._story_completion_rate = "--"
         self._current_event_title = ""
         self._current_event_lbl.setText(t("home.progress.current_event_idle"))
         self._current_chapter_chip.hide()
@@ -1395,6 +1398,11 @@ class MainView(QWidget):
                     self._current_chapter_chip.setText(t("home.progress.current_chapter_only", chapter=chapter))
                 self._current_chapter_chip.show()
             self._refresh_latest_run_frame("")
+        elif event_name == "story-completion-rate":
+            rate = str(data.get("rate") or "").strip()
+            if rate:
+                self._story_completion_rate = rate
+                self._render_progress_stats()
         elif event_name in {"chapter-confirmed", "event-confirmed", "run-finished"}:
             self._completed_chapters = int(data.get("completed_chapters", self._completed_chapters) or 0)
             self._completed_events = int(data.get("completed_events", self._completed_events) or 0)
@@ -1649,6 +1657,7 @@ class MainView(QWidget):
                     "completed_chapters": self._completed_chapters,
                     "completed_events": self._completed_events,
                     "partial_events": self._partial_events,
+                    "story_completion_rate": self._story_completion_rate,
                     "restored_timeout_ms": restored_ms,
                 }
             )

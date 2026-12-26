@@ -631,6 +631,8 @@ def summarize_log_line(raw_line: str) -> str | None:
             return t("feed.event_confirmed_default", title=title, events=evs)
         if event == "reset-recovery-start":
             return t("feed.reset_recovery_start")
+        if event == "reset-app-restart":
+            return t("feed.reset_app_restart")
         if event == "reset-recovery-reached-home":
             return t("feed.reset_recovery_reached_home")
         if event == "download-dialog-seen":
