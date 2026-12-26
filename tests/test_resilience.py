@@ -952,3 +952,30 @@ def test_extract_story_completion_rate_and_observe_emission() -> None:
     assert len(lines) == 2
     assert '"rate": "48%"' in lines[0]
     assert '"rate": "49%"' in lines[1]
+
+
+def test_notify_event_completed_includes_story_completion_rate(monkeypatch) -> None:
+    from shizuku_wizard import notify
+
+    captured: list[dict[str, str]] = []
+
+    def fake_send(_cfg, *, title: str, body: str, level: str = "active") -> tuple[bool, str]:
+        captured.append({"title": title, "body": body, "level": level})
+        return True, "ok"
+
+    monkeypatch.setattr(notify, "send_bark_notification", fake_send)
+    ok = notify.notify_event_completed(
+        Paths.discover().work,
+        finished_event="君が主役の物語を",
+        next_event="次のイベント",
+        goal_mode="all",
+        goal_count=0,
+        completed_events=5,
+        completed_chapters=40,
+        completion_rate="48%",
+        battery_text="100% (充电中) · 33.8°C",
+        explicit_key="FAKE_KEY_FOR_UNIT_TEST",
+    )
+    assert ok is True
+    assert len(captured) == 1
+    assert "48%" in captured[0]["body"]

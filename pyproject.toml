@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shizuku-wizard"
-version = "0.1.15"
+version = "0.1.16"
 description = "Clean-room Story App story reader: computer-side tooling and self-checks"
 readme = "README.md"
 requires-python = ">=3.12"

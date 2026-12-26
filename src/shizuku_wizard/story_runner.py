@@ -2764,6 +2764,7 @@ class StoryAutomation:
             completed_events=self.progress.completed_events,
             completed_chapters=self.progress.completed_chapters,
             partial_events=self._partial_events_count(),
+            completion_rate=self._last_completion_rate,
             battery_text=battery_text,
             explicit_key=getattr(self, "bark_key", None),
         )

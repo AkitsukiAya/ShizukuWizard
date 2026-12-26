@@ -354,6 +354,7 @@
     "event_done_finished": "Just finished: {event}",
     "event_done_next": "Up next: {next_event}",
     "event_done_next_none": "Up next: None (goal reached or no unread events left)",
+    "event_done_completion_rate": "Story completion rate: {rate}",
     "event_done_device": "Device status: {battery}",
     "event_done_sent": "[Notice] Event completion update sent via Bark.",
     "event_done_failed": "[Notice] Bark event update failed: {detail}",

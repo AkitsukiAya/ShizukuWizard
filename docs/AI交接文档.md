@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-26 13:36（北京时间，UTC+8）  
+> 最后更新：2026-12-26 13:40（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.15.exe`！最新将 `_recover_from_reset_to_home()` 默认恢复窗口提升至 240 秒，并在每次有效前进步（点标题页、关登录奖励、关公告、确认下载、重登重启等）自动续期 90–120 秒（总硬上限 480 秒），避免冷重启后连续弹出多个登录奖励/公告时在活跃推进中途误超时。此前 v0.1.14 已加入会话过期死循环自动冷重启游戏与活动列表「剧情完读率」+「本次任务完成活动数」统计卡。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.16.exe`！最新在每次活动读完切换时的 Bark 进度通知（`notify_event_completed`）中加入「当前剧情完读率」（三语同步）。此前 v0.1.14–v0.1.15 已加入会话过期死循环自动冷重启游戏、跨天/重启恢复窗口动态续期（240s 默认 + 每步续期 90–120s / 480s 上限），以及控制台「本次任务完成活动数」+「剧情完读率」统计卡。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 

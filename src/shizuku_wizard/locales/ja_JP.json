@@ -354,6 +354,7 @@
     "event_done_finished": "読了したイベント：{event}",
     "event_done_next": "次の予定イベント：{next_event}",
     "event_done_next_none": "次の予定イベント：なし（目標達成または未読なし）",
+    "event_done_completion_rate": "現在のストーリー完読率：{rate}",
     "event_done_device": "デバイス状態：{battery}",
     "event_done_sent": "[通知] Bark でイベント読了進捗を通知しました。",
     "event_done_failed": "[通知] Bark イベント通知失敗：{detail}",

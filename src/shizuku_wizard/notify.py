@@ -179,6 +179,7 @@ def notify_event_completed(
     completed_events: int,
     completed_chapters: int,
     partial_events: int = 0,
+    completion_rate: str | None = None,
     battery_text: str | None = None,
     explicit_key: str | None = None,
 ) -> bool:
@@ -200,6 +201,8 @@ def notify_event_completed(
     )
     if progress_line:
         lines.append(progress_line)
+    if completion_rate:
+        lines.append(t("notify.event_done_completion_rate", rate=completion_rate))
     if battery_text:
         lines.append(t("notify.event_done_device", battery=battery_text))
     ok, detail = send_bark_notification(

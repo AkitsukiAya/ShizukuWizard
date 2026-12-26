@@ -354,6 +354,7 @@
     "event_done_finished": "刚读完活动：{event}",
     "event_done_next": "下一个预计阅读：{next_event}",
     "event_done_next_none": "下一个预计阅读：暂无（已达目标或无更多未读活动）",
+    "event_done_completion_rate": "当前剧情完读率：{rate}",
     "event_done_device": "设备状态：{battery}",
     "event_done_sent": "[通知] 已通过 Bark 播报活动完成进度。",
     "event_done_failed": "[通知] Bark 活动播报失败：{detail}",
