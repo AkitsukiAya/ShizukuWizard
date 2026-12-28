@@ -1336,3 +1336,53 @@ def test_main_story_opening_chapter_zero_and_sekai_deferred_distinction() -> Non
 
     # OCR-corrupted unit main story title still canonicalizes to unlock prerequisite
     assert _canonical_unit_name("25時ナコ-FT。 メインストーリー") == "25時、ナイトコードで。"
+
+
+def test_unit_stories_catalog_normalizes_noisy_ocr_titles_and_opening() -> None:
+    from shizuku_wizard.event_catalog import EventCatalog
+
+    sample_unit_stories = [
+        {
+            "unit": "school_refusal",
+            "chapters": [
+                {
+                    "id": 6,
+                    "episodes": [
+                        {"episodeNo": 1, "title": "オープニング", "scenarioId": "nightcode_01_00"},
+                        {"episodeNo": 2, "title": "真夜中のサークル", "scenarioId": "nightcode_01_01"},
+                    ],
+                }
+            ],
+        },
+        {
+            "unit": "piapro",
+            "chapters": [
+                {
+                    "id": 1,
+                    "episodes": [
+                        {"episodeNo": 16, "title": "着ぐるみワンダーランド", "scenarioId": "vswonder_01_01"},
+                        {"episodeNo": 20, "title": "最初からあった歌", "scenarioId": "vsnightcode_01_01"},
+                    ],
+                }
+            ],
+        },
+    ]
+    entries = EventCatalog._parse_unit_stories(sample_unit_stories)
+    cat = EventCatalog(entries)
+
+    class FakeClient:
+        serial = "fake:5555"
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+    auto._event_catalog = cat
+
+    # Noisy OCR titles from event_list get normalized to exact official DB names
+    assert auto._normalize_event_list_title("25時ナコ-FT。 メインストーリー") == "25時、ナイトコードで。 メインストーリー"
+    assert (
+        auto._normalize_event_list_title("CO VIRTUAL SINGER ワンダーランドのセカイ編")
+        == "VIRTUAL SINGER ワンダーランドのセカイ編"
+    )
+    # Chapter 0 (opening) and Chapter 1 resolve to official Japanese episode titles
+    assert auto._lookup_episode_title("25時、ナイトコードで。 メインストーリー", 0, chapter_subtitle_hint="オニ粥") == "オープニング"
+    assert auto._lookup_episode_title("25時、ナイトコードで。 メインストーリー", 1) == "真夜中のサークル"
+    assert auto._lookup_episode_title("VIRTUAL SINGER ワンダーランドのセカイ編", 1) == "着ぐるみワンダーランド"

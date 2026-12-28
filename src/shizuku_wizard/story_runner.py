@@ -1557,6 +1557,21 @@ class StoryAutomation:
             is_story_dependency=is_story_dep,
         )
 
+    def _normalize_event_list_title(self, raw_title: str) -> str:
+        """Normalize a noisy event-list OCR title against the official EventCatalog (including unit main stories)."""
+        cleaned = (raw_title or "").strip()
+        if not cleaned:
+            return ""
+        resolved = self._resolve_official_event_title(logo_hint=cleaned, chapter_subtitles=[])
+        if resolved:
+            return resolved
+        # Offline fallback for unit main stories when catalog is unavailable.
+        if "メインストーリー" in compact(cleaned):
+            unit = _canonical_unit_name(cleaned)
+            if unit:
+                return f"{unit} メインストーリー"
+        return cleaned
+
     def _skip_ongoing_events(self, obs: Observation) -> Observation | None:
         """Skip any highlighted ``開催中`` or currently deferred-locked event card.
 
@@ -1565,7 +1580,9 @@ class StoryAutomation:
         """
         for attempt in range(1, 25):
             kaisai = self._selected_event_ongoing_line(obs)
-            before_title = event_title_from_event_list_lines(obs.lines, obs.image.size)
+            before_title = self._normalize_event_list_title(
+                event_title_from_event_list_lines(obs.lines, obs.image.size)
+            )
             is_deferred = self._is_deferred_locked_title(before_title)
             if kaisai is None and not is_deferred:
                 return obs
@@ -1592,7 +1609,9 @@ class StoryAutomation:
             self.client.tap(tap_x, tap_y)
             time.sleep(0.9)
             next_obs = self._wait_kind({"event_list"}, skip_event)
-            after_title = event_title_from_event_list_lines(next_obs.lines, next_obs.image.size)
+            after_title = self._normalize_event_list_title(
+                event_title_from_event_list_lines(next_obs.lines, next_obs.image.size)
+            )
             after_fp = _left_column_fingerprint(next_obs.image)
             if (
                 self._selected_event_ongoing_line(next_obs) is None
@@ -1667,7 +1686,9 @@ class StoryAutomation:
             self.log("filter-empty-no-confirm", frame=obs.path.name)
             return False
         # After applying the unread filter, the game highlights its first result.
-        self._pending_event_title = event_title_from_event_list_lines(obs.lines, obs.image.size)
+        self._pending_event_title = self._normalize_event_list_title(
+            event_title_from_event_list_lines(obs.lines, obs.image.size)
+        )
         if self._pending_event_title:
             self.log("event-list-title-detected", event_title=self._pending_event_title)
         self._check_user_stop()
@@ -2273,7 +2294,7 @@ class StoryAutomation:
         *,
         chapter_subtitle_hint: str = "",
     ) -> str | None:
-        if chapter_number <= 0:
+        if chapter_number < 0:
             return None
         layout = getattr(self, "layout", None)
         try:
@@ -2282,7 +2303,7 @@ class StoryAutomation:
                 catalog = EventCatalog.load_or_fetch(layout.work)
                 self._event_catalog = catalog
             if catalog is None:
-                return None
+                return "オープニング" if chapter_number == 0 else None
             if event_title:
                 found = catalog.get_episode_title(event_title, chapter_number)
                 if found:
@@ -2293,10 +2314,14 @@ class StoryAutomation:
                     chapter_subtitles=[chapter_subtitle_hint],
                 )
                 if resolved:
-                    return catalog.get_episode_title(resolved, chapter_number)
+                    found_resolved = catalog.get_episode_title(resolved, chapter_number)
+                    if found_resolved:
+                        return found_resolved
+            if chapter_number == 0:
+                return "オープニング"
             return None
         except Exception:  # noqa: BLE001
-            return None
+            return "オープニング" if chapter_number == 0 else None
 
     # ---------- reading ----------
     def read_until_not_story(

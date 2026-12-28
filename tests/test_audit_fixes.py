@@ -390,8 +390,8 @@ def test_event_catalog_sorts_by_episode_no_and_keeps_scenario_alignment(monkeypa
             ],
         }
     ]
-    calls = iter([fake_events, fake_stories])
-    monkeypatch.setattr("shizuku_wizard.event_catalog._fetch_json", lambda _urls, **_kw: next(calls))
+    calls = iter([fake_events, fake_stories, []])
+    monkeypatch.setattr("shizuku_wizard.event_catalog._fetch_json", lambda _urls, **_kw: next(calls, None))
 
     entries = EventCatalog._fetch_from_network()
     assert len(entries) == 1

@@ -41,6 +41,28 @@ EVENT_STORIES_URLS = (
     "https://sekai-world.github.io/sekai-master-db-diff/eventStories.json",
     "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-diff/main/eventStories.json",
 )
+UNIT_STORIES_URLS = (
+    "https://metadata.exmeaning.com/jp/master/unitStories.json",
+    "https://cdn.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/unitStories.json",
+    "https://fastly.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/unitStories.json",
+    "https://gcore.jsdelivr.net/gh/Sekai-World/sekai-master-db-diff@main/unitStories.json",
+    "https://sekai-world.github.io/sekai-master-db-diff/unitStories.json",
+    "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-diff/main/unitStories.json",
+)
+_UNIT_MAIN_STORY_NAMES: dict[str, tuple[int, str]] = {
+    "light_sound": (-1, "Leo/need メインストーリー"),
+    "idol": (-2, "MORE MORE JUMP! メインストーリー"),
+    "street": (-3, "Vivid BAD SQUAD メインストーリー"),
+    "theme_park": (-4, "ワンダーランズ×ショウタイム メインストーリー"),
+    "school_refusal": (-5, "25時、ナイトコードで。 メインストーリー"),
+}
+_PIAPRO_SEKAI_STORY_NAMES: dict[str, tuple[int, str]] = {
+    "vsleo_": (-6, "VIRTUAL SINGER 教室のセカイ編"),
+    "vsmmj_": (-7, "VIRTUAL SINGER ステージのセカイ編"),
+    "vsstreet_": (-8, "VIRTUAL SINGER ストリートのセカイ編"),
+    "vswonder_": (-9, "VIRTUAL SINGER ワンダーランドのセカイ編"),
+    "vsnightcode_": (-10, "VIRTUAL SINGER 誰もいないセカイ編"),
+}
 # Public CORS-* scenario CDN provided by Moesekai (https://pjsk.moe):
 # Cloudflare main line + EdgeOne backup line (CN-friendly).
 SCENARIO_DOMAINS = (
@@ -74,6 +96,7 @@ class EventCatalogEntry:
     episode_titles: list[str]
     assetbundle_name: str = ""
     scenario_ids: list[str] = None  # type: ignore[assignment]
+    opening_title: str = ""
 
     def __post_init__(self) -> None:
         if self.scenario_ids is None:
@@ -111,10 +134,17 @@ class EventCatalog:
                                 episode_titles=[str(t) for t in (item.get("episodes") or []) if t],
                                 assetbundle_name=str(item.get("assetbundle") or ""),
                                 scenario_ids=[str(s) for s in (item.get("scenarios") or []) if s],
+                                opening_title=str(item.get("opening") or ""),
                             )
                         )
                 has_scenario_meta = any(e.assetbundle_name and e.scenario_ids for e in cached_entries)
-                if cached_entries and has_scenario_meta and (time.time() - fetched_at) < ttl_seconds:
+                has_unit_stories = any(e.event_id < 0 for e in cached_entries)
+                if (
+                    cached_entries
+                    and has_scenario_meta
+                    and has_unit_stories
+                    and (time.time() - fetched_at) < ttl_seconds
+                ):
                     cache_fresh = True
             except (OSError, ValueError, TypeError):
                 cached_entries = []
@@ -135,6 +165,7 @@ class EventCatalog:
                             "episodes": e.episode_titles,
                             "assetbundle": e.assetbundle_name,
                             "scenarios": e.scenario_ids,
+                            **({"opening": e.opening_title} if e.opening_title else {}),
                         }
                         for e in fresh
                     ],
@@ -197,7 +228,75 @@ class EventCatalog:
                         scenario_ids=sc_ids,
                     )
                 )
+        unit_stories_raw = _fetch_json(UNIT_STORIES_URLS)
+        if isinstance(unit_stories_raw, list):
+            entries.extend(EventCatalog._parse_unit_stories(unit_stories_raw))
         return entries
+
+    @staticmethod
+    def _parse_unit_stories(unit_stories_raw: list[Any]) -> list[EventCatalogEntry]:
+        """Parse ``unitStories.json`` into canonical main-story & VIRTUAL SINGER world entries."""
+        parsed: list[EventCatalogEntry] = []
+        for unit_obj in unit_stories_raw:
+            if not isinstance(unit_obj, dict):
+                continue
+            unit_key = str(unit_obj.get("unit") or "").strip()
+            chapters = unit_obj.get("chapters")
+            if not isinstance(chapters, list) or not chapters:
+                continue
+            all_eps: list[dict[str, Any]] = []
+            for ch in chapters:
+                if isinstance(ch, dict) and isinstance(ch.get("episodes"), list):
+                    all_eps.extend(ep for ep in ch["episodes"] if isinstance(ep, dict))
+            all_eps.sort(
+                key=lambda ep: ep.get("episodeNo") if isinstance(ep.get("episodeNo"), int) else 9999
+            )
+            if unit_key in _UNIT_MAIN_STORY_NAMES:
+                ev_id, canonical_name = _UNIT_MAIN_STORY_NAMES[unit_key]
+                opening = ""
+                ep_titles: list[str] = []
+                sc_ids: list[str] = []
+                for ep in all_eps:
+                    title = str(ep.get("title") or "").strip()
+                    sc_id = str(ep.get("scenarioId") or "").strip()
+                    if sc_id.endswith("_00") or (not opening and title == "オープニング"):
+                        opening = title or "オープニング"
+                        continue
+                    if title or sc_id:
+                        ep_titles.append(title)
+                        sc_ids.append(sc_id)
+                if ep_titles:
+                    parsed.append(
+                        EventCatalogEntry(
+                            event_id=ev_id,
+                            name=canonical_name,
+                            episode_titles=ep_titles,
+                            scenario_ids=sc_ids,
+                            opening_title=opening,
+                        )
+                    )
+            elif unit_key == "piapro":
+                grouped: dict[str, tuple[list[str], list[str]]] = {}
+                for ep in all_eps:
+                    title = str(ep.get("title") or "").strip()
+                    sc_id = str(ep.get("scenarioId") or "").strip()
+                    for prefix in _PIAPRO_SEKAI_STORY_NAMES:
+                        if sc_id.startswith(prefix):
+                            t_list, s_list = grouped.setdefault(prefix, ([], []))
+                            t_list.append(title)
+                            s_list.append(sc_id)
+                            break
+                for prefix, (ev_id, canonical_name) in _PIAPRO_SEKAI_STORY_NAMES.items():
+                    if prefix in grouped and grouped[prefix][0]:
+                        parsed.append(
+                            EventCatalogEntry(
+                                event_id=ev_id,
+                                name=canonical_name,
+                                episode_titles=grouped[prefix][0],
+                                scenario_ids=grouped[prefix][1],
+                            )
+                        )
+        return parsed
 
     def _match_by_logo(self, logo_hint: str, pool: list[EventCatalogEntry]) -> str | None:
         cleaned_logo = re.sub(r"world\s*link", " ", logo_hint, flags=re.IGNORECASE).strip()
@@ -356,11 +455,15 @@ class EventCatalog:
         return None
 
     def get_episode_title(self, event_name: str, chapter_number: int) -> str | None:
-        """Return the official Japanese title for 1-based ``chapter_number`` in ``event_name``."""
-        if chapter_number <= 0:
+        """Return the official Japanese title for 1-based ``chapter_number`` (or 0 for opening)."""
+        if chapter_number < 0:
             return None
         entry = self._find_entry_by_name(event_name)
-        if entry is None or chapter_number > len(entry.episode_titles):
+        if entry is None:
+            return None
+        if chapter_number == 0:
+            return entry.opening_title or None
+        if chapter_number > len(entry.episode_titles):
             return None
         return entry.episode_titles[chapter_number - 1] or None
 

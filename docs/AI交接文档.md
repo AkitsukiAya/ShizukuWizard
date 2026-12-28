@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-28 22:50（北京时间，UTC+8）  
+> 最后更新：2026-12-28 23:05（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.24.exe`！最新修复了团主线剧情列表的 3 个关键问题：(1) `_ordered_chapter_lines()` 几何锚定 `第1話` 正下方的无编号序章卡片「オープニング」（即使 OCR 将双行合并识别为乱码高框如 `'オニ粥'` 也能精准归一为单行高度的 `chapter = 0`），并让 `ReadingPlan` 支持章节号 `0`，彻底解决序章带 `SKIP` 徽章时报错停机；(2) `_is_deferred_locked_title()` 移除模糊匹配与任何特定标题外壳硬编码，改为全通用精确匹配（仅容忍首尾 ≤3 个图标 OCR 杂字），彻底杜绝任意长共享前缀活动跨活动误判；(3) `_UNIT_CANONICAL_NAMES` 增强团名 OCR 容错（如 `25時ナコ-FT。`），确保主线读完后立即精准解除对应的锁定前置依赖。全量单元测试（205 项）、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）并同步推送至小服务器部署目录。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.25.exe`！最新将 `unitStories.json`（5 个团主线剧情含序章 `オープニング` 第 0 话 + 第 1~20 话，以及 5 个 VIRTUAL SINGER 世界编）完整接入 `EventCatalog` 运行时数据库缓存，并在 `event_list` 阶段即通过 `_normalize_event_list_title()` 对团名、活动名、世界编名做官方标准日文全名校准（例如 `CO VIRTUAL SINGER ワンダーランドのセカイ編` → `VIRTUAL SINGER ワンダーランドのセカイ編`、`25時ナコ-FT。 メインストーリー` → `25時、ナイトコードで。 メインストーリー`），序章 `chapter = 0` 也自动校准为官方章节名 `オープニング`，杜绝 OCR 乱码写入日志、界面、暂存表或依赖匹配。全量单元测试（206 项）、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）并同步推送至小服务器部署目录。**
 
 ## 0. 接班先看这十行
 
