@@ -198,11 +198,20 @@ def story_menu_button_pos(image: Image.Image) -> tuple[int, int]:
 
 def filter_button_pos(image: Image.Image, lines: list[OcrLine] | None = None) -> tuple[int, int]:
     """Locate the event-list filter button via OCR anchor ('開催順') or top-right menu button."""
+    width, _height = image.size
     scale = ui_scale(image.size)
     if lines:
-        top_lines = [ln for ln in lines if ln.cy <= 130 * scale]
-        sort_line = find_line(top_lines, "開催順", "開催", "降順", "昇順")
-        if sort_line is not None and sort_line.x >= int(round(120 * scale)):
+        # Restrict to the top-right header bar so a scrolled-up left event card's
+        # 「開催中」 badge at the top-left edge can never be mistaken for 「開催順」.
+        top_right_lines = [
+            ln
+            for ln in lines
+            if ln.cy <= 130 * scale
+            and ln.cx >= width * 0.65
+            and "開催中" not in compact(ln.text)
+        ]
+        sort_line = find_line(top_right_lines, "開催順", "降順", "昇順", "開催")
+        if sort_line is not None and sort_line.x >= int(round(width * 0.55)):
             return (int(round(sort_line.x - 77 * scale)), sort_line.cy)
     menu_x, menu_y = story_menu_button_pos(image)
     return (int(round(menu_x - 340 * scale)), int(round(menu_y + 2 * scale)))

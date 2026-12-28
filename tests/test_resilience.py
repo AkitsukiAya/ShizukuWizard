@@ -1254,3 +1254,22 @@ def test_locked_card_detection_probe_defer_unlock_and_single_run_isolation(monke
     fresh = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
     assert fresh._deferred_locked_events == {}
     assert fresh._read_progress_since_defer is False
+
+
+def test_filter_button_pos_ignores_top_left_ongoing_badge() -> None:
+    from shizuku_wizard.screen_layout import filter_button_pos
+
+    blank = Image.new("RGB", (2388, 1080), "white")
+    # Reproduces a scrolled event_list frame where the top-left ongoing card's
+    # 「開催中」 badge sits at y=2..43 (cy=22 <= 130) ahead of top-right 「開催順」.
+    lines = [
+        OcrLine("開催中", 0.99, 278, 2, 77, 41),
+        OcrLine("開催順", 0.99, 1972, 45, 92, 36),
+    ]
+    fx, fy = filter_button_pos(blank, lines)
+    assert fx == 1972 - 77
+    assert fy == 45 + 18
+
+    # Even if 「開催順」 is temporarily unread by OCR, 「開催中」 must NOT be matched.
+    fx2, _fy2 = filter_button_pos(blank, [OcrLine("開催中", 0.99, 278, 2, 77, 41)])
+    assert fx2 > 1500
