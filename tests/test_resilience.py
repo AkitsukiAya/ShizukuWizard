@@ -1273,3 +1273,66 @@ def test_filter_button_pos_ignores_top_left_ongoing_badge() -> None:
     # Even if 「開催順」 is temporarily unread by OCR, 「開催中」 must NOT be matched.
     fx2, _fy2 = filter_button_pos(blank, [OcrLine("開催中", 0.99, 278, 2, 77, 41)])
     assert fx2 > 1500
+
+
+def test_main_story_opening_chapter_zero_and_sekai_deferred_distinction() -> None:
+    from shizuku_wizard.reading_plan import ReadingPlan
+    from shizuku_wizard.story_runner import LockedDependency, _canonical_unit_name, _norm_event_key
+
+    blank = Image.new("RGB", (2388, 1080), "white")
+
+    class FakeClient:
+        serial = "fake:5555"
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=object())  # type: ignore[arg-type]
+
+    # Reproduces 25-ji main story chapter list where the Opening card below 第1話
+    # is OCR-merged into a tall garbled box ('オニ粥') with a SKIP chip.
+    lines = [
+        OcrLine("第1話", 0.99, 1268, 207, 95, 36),
+        OcrLine("真夜中のサークル", 0.99, 1266, 243, 266, 41),
+        OcrLine("オニ粥", 0.85, 1248, 359, 234, 108),
+        OcrLine("SKIP", 0.99, 1902, 330, 97, 43),
+    ]
+    obs = Observation(image=blank, lines=lines, path=Path("main_story.png"))
+    ordered = auto._ordered_chapter_lines(obs)
+    assert [num for num, _ln in ordered] == [1, 0]
+    statuses = auto._statuses_in_frame(obs)
+    assert statuses[0] == "skip"
+    assert statuses[1] == "read"
+
+    # ReadingPlan supports chapter 0 round-trip
+    plan = ReadingPlan.from_inventory(
+        device="fake:5555",
+        event_title="25時、ナイトコードで。 メインストーリー",
+        statuses={1: "unread", 0: "skip"},
+        visual_order=[1, 0],
+    )
+    assert plan.queue == [0, 1]
+    restored = ReadingPlan.from_dict(plan.to_dict())
+    assert restored.queue == [0, 1]
+    assert restored.chapters[0] == "skip"
+
+    # Distinct titles with shared long prefixes must never cross-match (no fuzzy matching)
+    auto._deferred_locked_events[_norm_event_key("VIRTUAL SINGER ストリートのセカイ編")] = LockedDependency(
+        event_title="VIRTUAL SINGER ストリートのセカイ編",
+        raw_condition="Vivid BAD SQUADのメインストーリー第6話を読む",
+        prerequisite_title="Vivid BAD SQUAD",
+        prerequisite_chapter=6,
+        is_story_dependency=True,
+    )
+    auto._deferred_locked_events[_norm_event_key("未来への光 Part 1")] = LockedDependency(
+        event_title="未来への光 Part 1",
+        raw_condition="イベント「過去への扉」第1話を読む",
+        prerequisite_title="過去への扉",
+        prerequisite_chapter=1,
+        is_story_dependency=True,
+    )
+    assert auto._is_deferred_locked_title("VIRTUAL SINGER ストリートのセカイ編") is True
+    assert auto._is_deferred_locked_title("VIRTUAL SINGER ステージのセカイ編") is False
+    assert auto._is_deferred_locked_title("CO VIRTUAL SINGER ストリートのセカイ編") is True
+    assert auto._is_deferred_locked_title("未来への光 Part 1") is True
+    assert auto._is_deferred_locked_title("未来への光 Part 2") is False
+
+    # OCR-corrupted unit main story title still canonicalizes to unlock prerequisite
+    assert _canonical_unit_name("25時ナコ-FT。 メインストーリー") == "25時、ナイトコードで。"

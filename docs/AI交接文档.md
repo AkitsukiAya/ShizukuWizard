@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-28 22:28（北京时间，UTC+8）  
+> 最后更新：2026-12-28 22:50（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.23.exe`！最新修复了 `filter_button_pos()` 在活动列表发生滚动后、左上角进行中活动卡片的红色「開催中」徽章顶到屏幕最上方时被误匹配为右上角「開催順」排序按钮，导致点击偏移到左上角返回键退回 `story_menu` 的 bug（现严格限定右上角区域 `cx >= 0.65 * width` 并显式排除 `開催中`）。上一版 `v0.1.22` 的条件锁定章节识别、气泡依赖解析、纯内存单次任务暂存与跳过已在真机连续跑通。全量单元测试（204 项）、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）并同步推送至小服务器部署目录。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.24.exe`！最新修复了团主线剧情列表的 3 个关键问题：(1) `_ordered_chapter_lines()` 几何锚定 `第1話` 正下方的无编号序章卡片「オープニング」（即使 OCR 将双行合并识别为乱码高框如 `'オニ粥'` 也能精准归一为单行高度的 `chapter = 0`），并让 `ReadingPlan` 支持章节号 `0`，彻底解决序章带 `SKIP` 徽章时报错停机；(2) `_is_deferred_locked_title()` 移除模糊匹配与任何特定标题外壳硬编码，改为全通用精确匹配（仅容忍首尾 ≤3 个图标 OCR 杂字），彻底杜绝任意长共享前缀活动跨活动误判；(3) `_UNIT_CANONICAL_NAMES` 增强团名 OCR 容错（如 `25時ナコ-FT。`），确保主线读完后立即精准解除对应的锁定前置依赖。全量单元测试（205 项）、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）并同步推送至小服务器部署目录。**
 
 ## 0. 接班先看这十行
 

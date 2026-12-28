@@ -152,7 +152,7 @@ class ReadingPlan:
                 number = int(raw_number)
             except (TypeError, ValueError) as exc:
                 raise ReadingPlanError(f"阅读计划章节号不是数字：{raw_number!r}") from exc
-            if number <= 0 or number in chapters:
+            if number < 0 or number in chapters:
                 raise ReadingPlanError(f"阅读计划章节号无效或重复：{raw_number!r}")
             if status not in VALID_STATUSES:
                 raise ReadingPlanError(f"阅读计划第 {number} 话状态未知：{status!r}")

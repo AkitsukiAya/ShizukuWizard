@@ -347,10 +347,10 @@ LOCKED_CARD_LUMA_THRESHOLD = 195.0
 
 _UNIT_CANONICAL_NAMES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Leo/need", ("leoneed", "レオニード", "レオニ")),
-    ("MORE MORE JUMP!", ("moremorejump", "モモジャン", "モアモアジャンプ")),
-    ("Vivid BAD SQUAD", ("vividbadsquad", "ビビバス", "ビビッドバッドスクワッド")),
-    ("ワンダーランズ×ショウタイム", ("ワンダーランズショウタイム", "ワンダショ", "wonderlandsxshowtime")),
-    ("25時、ナイトコードで。", ("25時ナイトコードで", "ニーゴ", "25じナイトコードで")),
+    ("MORE MORE JUMP!", ("moremorejump", "moremore", "モモジャン", "モアモアジャンプ")),
+    ("Vivid BAD SQUAD", ("vividbadsquad", "vividbad", "ビビバス", "ビビッドバッドスクワッド")),
+    ("ワンダーランズ×ショウタイム", ("ワンダーランズショウタイム", "ワンダーランズ", "ショウタイム", "ワンダショ", "wonderlandsxshowtime")),
+    ("25時、ナイトコードで。", ("25時ナイトコードで", "ナイトコード", "ニーゴ", "25じナイトコードで", "25時")),
     ("VIRTUAL SINGER", ("virtualsinger", "バーチャルシンガー")),
 )
 
@@ -1465,6 +1465,7 @@ class StoryAutomation:
         return None
 
     def _is_deferred_locked_title(self, title: str) -> bool:
+        """Exact normalized match against in-run deferred titles (tolerating only <=3 edge OCR noise chars)."""
         key = _norm_event_key(title)
         deferred = getattr(self, "_deferred_locked_events", None)
         if not key or not deferred:
@@ -1473,9 +1474,7 @@ class StoryAutomation:
             return True
         for deferred_key in deferred:
             if len(key) >= 4 and len(deferred_key) >= 4:
-                if key in deferred_key or deferred_key in key:
-                    return True
-                if difflib.SequenceMatcher(None, key, deferred_key).ratio() >= 0.85:
+                if (key in deferred_key or deferred_key in key) and abs(len(key) - len(deferred_key)) <= 3:
                     return True
         return False
 
@@ -1720,6 +1719,46 @@ class StoryAutomation:
             if number is not None:
                 by_number.setdefault(number, line)
         if by_number:
+            # Main-story lists place an unnumbered 「オープニング」 card directly
+            # below 「第1話」. OCR sometimes merges its two identical lines into one
+            # tall garbled box (e.g. 'オニ粥'), so anchor it geometrically below 第1話
+            # and normalize its height to a single header row for SKIP/badge checks.
+            if 1 in by_number and 0 not in by_number:
+                scale = ui_scale(obs.image.size)
+                ch1 = by_number[1]
+                ignored_terms = (
+                    "全話読む",
+                    "イベントストーリ",
+                    "サイドストーリ",
+                    "書き下ろし楽曲",
+                    "CHAPTER",
+                )
+                opening_candidates: list[OcrLine] = []
+                for line in obs.lines:
+                    if is_condition_bubble_line(line.text):
+                        continue
+                    if chapter_number_from_text(line.text) is not None:
+                        continue
+                    txt = compact(line.text)
+                    if not txt or txt.upper() == "SKIP":
+                        continue
+                    if any(term in txt for term in ignored_terms):
+                        continue
+                    dy = line.y - ch1.y
+                    if abs(line.x - ch1.x) <= 50 * scale and 110 * scale <= dy <= 210 * scale:
+                        opening_candidates.append(line)
+                if opening_candidates:
+                    top_open = min(opening_candidates, key=lambda ln: ln.y)
+                    if top_open.h > 60 * scale:
+                        top_open = OcrLine(
+                            text=top_open.text,
+                            score=top_open.score,
+                            x=top_open.x,
+                            y=top_open.y,
+                            w=top_open.w,
+                            h=max(1, int(round(36 * scale))),
+                        )
+                    by_number[0] = top_open
             return sorted(by_number.items(), key=lambda item: item[1].cy)
 
         # World Link events replace "第N話" with character/opening card headers
