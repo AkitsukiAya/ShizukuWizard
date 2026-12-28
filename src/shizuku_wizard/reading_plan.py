@@ -19,7 +19,7 @@ from typing import Any
 
 PLAN_SCHEMA_VERSION = 1
 PLAN_FILENAME = "reading_plan.json"
-VALID_STATUSES = frozenset({"skip", "unread", "read"})
+VALID_STATUSES = frozenset({"skip", "unread", "read", "locked"})
 
 
 class ReadingPlanError(ValueError):
@@ -81,6 +81,10 @@ class ReadingPlan:
     @property
     def unread_chapters(self) -> list[int]:
         return [number for number in self.queue if self.chapters.get(number) == "unread"]
+
+    @property
+    def locked_chapters(self) -> list[int]:
+        return sorted(number for number, status in self.chapters.items() if status == "locked")
 
     def consume(self, chapter: int) -> None:
         """Mark the selected chapter read and remove it from the pending queue."""

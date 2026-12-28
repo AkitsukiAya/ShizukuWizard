@@ -1,9 +1,9 @@
 # ShizukuWizard：AI 滚动交接文档
 
 > **这是后续 AI 接手时第一份应该读的文件。**  
-> 最后更新：2026-12-27 12:46（北京时间，UTC+8）  
+> 最后更新：2026-12-28 21:25（北京时间，UTC+8）  
 > 更新人：Antigravity  
-> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.21.exe`！最新修复剧情中单帧灯光闪烁/渐变偶尔把右上角三点按钮瞬时误判为 `other_button` 导致提前结束阅读并报「正常阅读已停止，但画面仍在剧情中」的 Bug：现在 `read_until_not_story()` 要求连续 2 帧命中 `other_button` 才退出阅读（单帧闪烁仅暂停点击、下一帧恢复即无缝继续），且即便触发 `left_story` 后结算发现仍在剧情中也会通过 `_ResumeReadingAfterLongTransition` 自动续读而非中止长挂机（硬封顶 `max_resume_attempts = 8`）。全量 201 项单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
+> 当前阶段：**已正式发布至 GitHub（`https://github.com/AkitsukiAya/ShizukuWizard`）并迭代至独立单文件 Release `ShizukuWizard-v0.1.22.exe`！最新完整支持条件锁定章节自动处理与依赖解锁回访：(1) 通过灰底蒙版亮度特征（均值 `< 195`，免素材）精准识别 `locked` 状态章节，绝不误标为已读或虚报完成，并排除解锁条件气泡长句干扰 `_ordered_chapter_lines()`；(2) 遇到仅剩 `locked` 章节的活动时，自动点击一次灰锁横幅弹出气泡并 OCR 解析前置依赖（主线团体名 / `EventCatalog` 活动名 / 非阅读条件），写入**仅限单次任务有效的纯内存暂存表**（任务结束无论何种原因均自动失效，绝不落盘）；(3) 在 `event_list` 自动跳过暂存项继续读后面的前置剧情，前置读完后立即解除对应暂存并自动回访补读（外加「本轮有新进度时滑到底自动清零复查一轮、零进度即优雅回主页停机」兜底，绝不死循环）。全量单元测试、`ruff` 与开源卫生检查全通过。每次 Release 均按版本号独立保存至 `C:\Users\NagasakiSoyo\Documents\agy\pjsk\Release\ShizukuWizard-v*.exe`（不覆盖旧版）。**
 
 ## 0. 接班先看这十行
 

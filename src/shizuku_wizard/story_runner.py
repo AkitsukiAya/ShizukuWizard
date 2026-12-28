@@ -9,6 +9,7 @@ guessing.
 from __future__ import annotations
 
 import atexit
+import difflib
 import json
 import os
 import re
@@ -329,6 +330,133 @@ class RunOutcome:
     completion_rate: str | None = None
     battery_text: str | None = None
     slept_after_finish: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class LockedDependency:
+    """Single-run in-memory record for a condition-locked story/event (never persisted)."""
+
+    event_title: str
+    raw_condition: str
+    prerequisite_title: str
+    prerequisite_chapter: int | None
+    is_story_dependency: bool
+
+
+LOCKED_CARD_LUMA_THRESHOLD = 195.0
+
+_UNIT_CANONICAL_NAMES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Leo/need", ("leoneed", "レオニード", "レオニ")),
+    ("MORE MORE JUMP!", ("moremorejump", "モモジャン", "モアモアジャンプ")),
+    ("Vivid BAD SQUAD", ("vividbadsquad", "ビビバス", "ビビッドバッドスクワッド")),
+    ("ワンダーランズ×ショウタイム", ("ワンダーランズショウタイム", "ワンダショ", "wonderlandsxshowtime")),
+    ("25時、ナイトコードで。", ("25時ナイトコードで", "ニーゴ", "25じナイトコードで")),
+    ("VIRTUAL SINGER", ("virtualsinger", "バーチャルシンガー")),
+)
+
+_CONDITION_BUBBLE_TERMS: tuple[str, ...] = (
+    "を読む",
+    "をクリア",
+    "解放条件",
+    "未解放",
+    "解放されていません",
+    "メインストーリー第",
+    "ユニットランク",
+    "キャラクターランク",
+)
+
+
+def _norm_event_key(text: str) -> str:
+    s = unicodedata.normalize("NFKC", text or "").lower()
+    return re.sub(r"[\s\u3000・、。!！?？「」『』()（）\[\]【】×xX/\-—_~〜]+", "", s)
+
+
+def _canonical_unit_name(text: str) -> str | None:
+    key = _norm_event_key(text)
+    if not key:
+        return None
+    for canonical, aliases in _UNIT_CANONICAL_NAMES:
+        if _norm_event_key(canonical) in key or any(alias in key for alias in aliases):
+            return canonical
+    return None
+
+
+def is_condition_bubble_line(text: str) -> bool:
+    """Return True if an OCR line is an unlock-condition tooltip rather than a chapter header."""
+    cleaned = compact(text)
+    if not cleaned:
+        return False
+    return any(term in cleaned for term in _CONDITION_BUBBLE_TERMS)
+
+
+def parse_unlock_dependency(
+    bubble_text: str,
+    *,
+    catalog: EventCatalog | None = None,
+) -> tuple[str, int | None, bool]:
+    """Parse an unlock-condition tooltip into ``(prerequisite_title, chapter_no, is_story_dep)``."""
+    raw = unicodedata.normalize("NFKC", bubble_text or "").strip()
+    if not raw:
+        return "", None, False
+
+    ch_match = re.search(r"第\s*(\d+)\s*話", raw)
+    ch_no = int(ch_match.group(1)) if ch_match else None
+
+    non_story_terms = ("ランク", "ライブ", "楽曲", "エリア会話", "をクリア")
+    has_read_verb = any(term in raw for term in ("を読む", "読了", "ストーリー"))
+    if any(term in raw for term in non_story_terms) and "を読む" not in raw:
+        return "", None, False
+
+    # 1) Unit main story dependency: "<Unit>のメインストーリー第N話を読む"
+    m_main = re.search(r"(.+?)のメインストーリー", raw)
+    if m_main:
+        prefix = m_main.group(1).strip()
+        unit = _canonical_unit_name(prefix) or prefix
+        return unit, ch_no, True
+
+    # 2) Quoted event/story title: "「Title」...を読む"
+    m_quoted = re.search(r"[「『]([^」』]+)[」』]", raw)
+    if m_quoted and has_read_verb:
+        quoted = m_quoted.group(1).strip()
+        resolved = catalog.resolve_title(logo_hint=quoted) if catalog is not None else None
+        return resolved or _canonical_unit_name(quoted) or quoted, ch_no, True
+
+    # 3) Unquoted event/story dependency: "<Title>の(イベント)ストーリー...を読む" or "<Title>第N話を読む"
+    m_story = re.search(r"(.+?)(?:のイベントストーリー|のストーリー|第\s*\d+\s*話)\s*(?:を)?読む", raw)
+    if m_story:
+        prefix = re.sub(r"^(?:イベント|ストーリー)\s*", "", m_story.group(1).strip())
+        unit = _canonical_unit_name(prefix)
+        if unit:
+            return unit, ch_no, True
+        resolved = catalog.resolve_title(logo_hint=prefix) if catalog is not None else None
+        return resolved or prefix, ch_no, True
+
+    if "を読む" in raw:
+        unit = _canonical_unit_name(raw) or ""
+        return unit, ch_no, True
+    return "", None, False
+
+
+def _is_locked_chapter_card(obs: Observation, chapter_line: OcrLine) -> bool:
+    """Detect the dark-gray translucent overlay of a condition-locked chapter card.
+
+    Normal unlocked cards have a bright white surface (mean luma ~247); locked
+    cards are dimmed gray (mean luma ~123) with a white padlock icon.
+    """
+    if not is_supported_landscape(obs.image.size):
+        return False
+    width, height = obs.image.size
+    scale = ui_scale(obs.image.size)
+    x1 = min(width - 1, max(0, int(round(chapter_line.x + 210 * scale))))
+    x2 = min(width, max(x1 + 1, int(round(chapter_line.x + 290 * scale))))
+    y1 = max(0, int(round(chapter_line.y - 12 * scale)))
+    y2 = min(height, max(y1 + 1, int(round(chapter_line.y + 68 * scale))))
+    region = obs.image.convert("L").crop((x1, y1, x2, y2))
+    pixels = _flattened_pixels(region)
+    if not pixels:
+        return False
+    mean_luma = sum(pixels) / len(pixels)
+    return mean_luma < LOCKED_CARD_LUMA_THRESHOLD
 
 
 def _frame_fingerprint(image: Image.Image) -> bytes:
@@ -669,6 +797,8 @@ class StoryAutomation:
         self._completed_event_titles: set[str] = set()
         self._pending_event_title: str = ""
         self._ambiguous_event_candidates: list[str] = []
+        self._deferred_locked_events: dict[str, LockedDependency] = {}
+        self._read_progress_since_defer: bool = False
         self._event_catalog: EventCatalog | None = None
         self._preview_lock = threading.Lock()
         self._last_preview_ts = 0.0
@@ -1334,25 +1464,126 @@ class StoryAutomation:
                 return line
         return None
 
-    def _skip_ongoing_events(self, obs: Observation) -> Observation | None:
-        """Skip any highlighted ``開催中`` (ongoing) event card by selecting the card below it.
+    def _is_deferred_locked_title(self, title: str) -> bool:
+        key = _norm_event_key(title)
+        deferred = getattr(self, "_deferred_locked_events", None)
+        if not key or not deferred:
+            return False
+        if key in deferred:
+            return True
+        for deferred_key in deferred:
+            if len(key) >= 4 and len(deferred_key) >= 4:
+                if key in deferred_key or deferred_key in key:
+                    return True
+                if difflib.SequenceMatcher(None, key, deferred_key).ratio() >= 0.85:
+                    return True
+        return False
 
-        Returns the updated ``event_list`` observation once a non-ongoing event is selected,
-        or ``None`` if only ongoing event(s) remain in the filtered list.
+    def _record_read_progress_and_check_unlocks(self, finished_title: str) -> list[str]:
+        """Record reading progress and release any deferred locked items whose prerequisite was read."""
+        deferred = getattr(self, "_deferred_locked_events", None)
+        if not deferred:
+            return []
+        self._read_progress_since_defer = True
+        fin_key = _norm_event_key(finished_title)
+        fin_unit = _canonical_unit_name(finished_title)
+        unlocked: list[str] = []
+        for dep_key, dep in list(deferred.items()):
+            if not dep.is_story_dependency or not dep.prerequisite_title:
+                continue
+            pre_key = _norm_event_key(dep.prerequisite_title)
+            pre_unit = _canonical_unit_name(dep.prerequisite_title)
+            matched = False
+            if pre_unit and fin_unit and pre_unit == fin_unit:
+                matched = True
+            elif pre_key and fin_key and (
+                pre_key == fin_key
+                or (len(pre_key) >= 4 and pre_key in fin_key)
+                or (len(fin_key) >= 4 and fin_key in pre_key)
+                or difflib.SequenceMatcher(None, pre_key, fin_key).ratio() >= 0.80
+            ):
+                matched = True
+            if matched:
+                deferred.pop(dep_key, None)
+                unlocked.append(dep.event_title)
+                self.log(
+                    "locked-dependency-satisfied",
+                    unlocked_event=dep.event_title,
+                    prerequisite=finished_title,
+                    condition=dep.raw_condition,
+                )
+                print(
+                    t("runner.locked_dependency_satisfied", title=dep.event_title),
+                    flush=True,
+                )
+        return unlocked
+
+    def _probe_locked_dependency(self, obs: Observation, plan: ReadingPlan) -> LockedDependency:
+        """Tap a locked gray chapter card once to OCR its unlock-condition tooltip bubble."""
+        locked_nums = set(plan.locked_chapters)
+        ordered = self._ordered_chapter_lines(obs)
+        target_line: OcrLine | None = None
+        for num, line in ordered:
+            if num in locked_nums:
+                target_line = line
+                break
+        raw_condition = ""
+        if target_line is not None:
+            width, height = obs.image.size
+            scale = ui_scale(obs.image.size)
+            tap_x = min(width - 1, int(round(target_line.cx + 120 * scale)))
+            tap_y = min(height - 1, int(round(target_line.cy + 15 * scale)))
+            self._check_user_stop()
+            self.client.tap(tap_x, tap_y)
+            time.sleep(0.8)
+            bubble_obs = self.observe("locked-condition-bubble")
+            bubble_lines = [
+                ln
+                for ln in bubble_obs.lines
+                if ln.x >= width * 0.45
+                and (
+                    is_condition_bubble_line(ln.text)
+                    or (0 < target_line.y - ln.y <= 140 * scale and len(compact(ln.text)) >= 4)
+                )
+            ]
+            bubble_lines.sort(key=lambda ln: (ln.cy, ln.x))
+            raw_condition = " ".join(ln.text.strip() for ln in bubble_lines if ln.text.strip()).strip()
+        catalog = getattr(self, "_event_catalog", None)
+        prereq_title, prereq_ch, is_story_dep = parse_unlock_dependency(raw_condition, catalog=catalog)
+        return LockedDependency(
+            event_title=plan.event_title,
+            raw_condition=raw_condition,
+            prerequisite_title=prereq_title,
+            prerequisite_chapter=prereq_ch,
+            is_story_dependency=is_story_dep,
+        )
+
+    def _skip_ongoing_events(self, obs: Observation) -> Observation | None:
+        """Skip any highlighted ``開催中`` or currently deferred-locked event card.
+
+        Returns the updated ``event_list`` observation once a readable candidate
+        is selected, or ``None`` if only skipped event(s) remain in the list.
         """
-        for attempt in range(1, 6):
+        for attempt in range(1, 25):
             kaisai = self._selected_event_ongoing_line(obs)
-            if kaisai is None:
+            before_title = event_title_from_event_list_lines(obs.lines, obs.image.size)
+            is_deferred = self._is_deferred_locked_title(before_title)
+            if kaisai is None and not is_deferred:
                 return obs
             self._check_user_stop()
             width, height = obs.image.size
             scale = ui_scale((width, height))
-            before_title = event_title_from_event_list_lines(obs.lines, obs.image.size)
             before_fp = _left_column_fingerprint(obs.image)
             tap_x = int(round(width * 0.19))
-            tap_y = min(int(round(height * 0.88)), kaisai.y + kaisai.h + int(round(115 * scale)))
+            if kaisai is not None:
+                tap_y = min(int(round(height * 0.88)), kaisai.y + kaisai.h + int(round(115 * scale)))
+                skip_event = "event-list-skip-ongoing"
+            else:
+                # Highlighted card sits around y=40%..59%; the card directly below it centers at ~70%.
+                tap_y = int(round(height * 0.70))
+                skip_event = "event-list-skip-locked"
             self.log(
-                "event-list-skip-ongoing",
+                skip_event,
                 attempt=attempt,
                 event_title=before_title,
                 x=tap_x,
@@ -1361,16 +1592,19 @@ class StoryAutomation:
             )
             self.client.tap(tap_x, tap_y)
             time.sleep(0.9)
-            next_obs = self._wait_kind({"event_list"}, "event-list-skip-ongoing")
-            if self._selected_event_ongoing_line(next_obs) is None:
-                return next_obs
+            next_obs = self._wait_kind({"event_list"}, skip_event)
             after_title = event_title_from_event_list_lines(next_obs.lines, next_obs.image.size)
             after_fp = _left_column_fingerprint(next_obs.image)
+            if (
+                self._selected_event_ongoing_line(next_obs) is None
+                and not self._is_deferred_locked_title(after_title)
+            ):
+                return next_obs
             if after_title == before_title and _fingerprint_mad(before_fp, after_fp) < 3.0:
-                self.log("event-list-only-ongoing-left", frame=next_obs.path.name)
+                self.log("event-list-only-skipped-left", frame=next_obs.path.name)
                 return None
             obs = next_obs
-        self.log("event-list-only-ongoing-left", frame=obs.path.name)
+        self.log("event-list-only-skipped-left", frame=obs.path.name)
         return None
 
     def apply_unread_filter_and_enter(self) -> bool:
@@ -1414,7 +1648,20 @@ class StoryAutomation:
         obs = self._ensure_top_event_selected(obs)
         skipped_obs = self._skip_ongoing_events(obs)
         if skipped_obs is None:
-            return False
+            # End-of-pass fallback: if we actually read other story content since
+            # deferring story-dependent locked items, clear those deferred items
+            # once and re-scan from the top so newly unlocked stories are read.
+            deferred = getattr(self, "_deferred_locked_events", None) or {}
+            story_deps = [k for k, d in deferred.items() if d.is_story_dependency]
+            if getattr(self, "_read_progress_since_defer", False) and story_deps:
+                for k in story_deps:
+                    deferred.pop(k, None)
+                self._read_progress_since_defer = False
+                self.log("locked-deferred-recheck-pass", released_count=len(story_deps))
+                obs = self._ensure_top_event_selected(obs)
+                skipped_obs = self._skip_ongoing_events(obs)
+            if skipped_obs is None:
+                return False
         obs = skipped_obs
         confirm = find_line(obs.lines, "決定")
         if confirm is None:
@@ -1467,6 +1714,8 @@ class StoryAutomation:
     def _ordered_chapter_lines(self, obs: Observation) -> list[tuple[int, OcrLine]]:
         by_number: dict[int, OcrLine] = {}
         for line in obs.lines:
+            if is_condition_bubble_line(line.text):
+                continue
             number = chapter_number_from_text(line.text)
             if number is not None:
                 by_number.setdefault(number, line)
@@ -1638,13 +1887,15 @@ class StoryAutomation:
             page_skips = self._skip_map(obs)
             page_badges = self._red_badge_chapters(obs)
             ordered = self._ordered_chapter_lines(obs)
-            for number, _line in ordered:
+            for number, line in ordered:
                 if number not in statuses:
                     visual_order.append(number)
                 if number in page_skips:
                     statuses[number] = "skip"
                 elif number in page_badges:
                     statuses[number] = "unread"
+                elif _is_locked_chapter_card(obs, line):
+                    statuses[number] = "locked"
                 else:
                     statuses[number] = "read"
             scale = ui_scale(obs.image.size)
@@ -1830,11 +2081,13 @@ class StoryAutomation:
         skips = self._skip_map(obs)
         badges = self._red_badge_chapters(obs)
         statuses: dict[int, str] = {}
-        for number, _line in self._ordered_chapter_lines(obs):
+        for number, line in self._ordered_chapter_lines(obs):
             if number in skips:
                 statuses[number] = "skip"
             elif number in badges:
                 statuses[number] = "unread"
+            elif _is_locked_chapter_card(obs, line):
+                statuses[number] = "locked"
             else:
                 statuses[number] = "read"
         return statuses
@@ -2623,7 +2876,7 @@ class StoryAutomation:
             at_home=at_home,
             skipped_current_chapter=skipped_current_chapter,
             partial_events=partial,
-            completion_rate=self._last_completion_rate,
+            completion_rate=getattr(self, "_last_completion_rate", None),
         )
         return RunOutcome(
             completed_events=self.progress.completed_events,
@@ -2632,7 +2885,7 @@ class StoryAutomation:
             at_home=at_home,
             skipped_current_chapter=skipped_current_chapter,
             partial_events=partial,
-            completion_rate=self._last_completion_rate,
+            completion_rate=getattr(self, "_last_completion_rate", None),
         )
 
     def _conclude_at_list(self, reason: str, *, finished: bool) -> RunOutcome:
@@ -2783,7 +3036,7 @@ class StoryAutomation:
             completed_events=self.progress.completed_events,
             completed_chapters=self.progress.completed_chapters,
             partial_events=self._partial_events_count(),
-            completion_rate=self._last_completion_rate,
+            completion_rate=getattr(self, "_last_completion_rate", None),
             battery_text=battery_text,
             explicit_key=getattr(self, "bark_key", None),
         )
@@ -2807,8 +3060,13 @@ class StoryAutomation:
             new_plan, new_obs = self._scan_inventory()
             if new_plan.event_title == previous_plan.event_title:
                 if not new_plan.unread_chapters and not new_plan.skip_chapters:
+                    if new_plan.locked_chapters:
+                        # Remaining chapter(s) are condition-locked; let _run_goal defer cleanly.
+                        self._record_read_progress_and_check_unlocks(previous_plan.event_title)
+                        return None, new_plan, new_obs
                     self.progress.completed_events += 1
                     self._mark_event_completed(previous_plan.event_title)
+                    self._record_read_progress_and_check_unlocks(previous_plan.event_title)
                     self._save_task(
                         "event-confirmed",
                         event_title=previous_plan.event_title,
@@ -2828,6 +3086,7 @@ class StoryAutomation:
                 return None, new_plan, new_obs
             self.progress.completed_events += 1
             self._mark_event_completed(previous_plan.event_title)
+            self._record_read_progress_and_check_unlocks(previous_plan.event_title)
             self._save_task(
                 "event-confirmed",
                 event_title=previous_plan.event_title,
@@ -2845,6 +3104,7 @@ class StoryAutomation:
 
         self.progress.completed_events += 1
         self._mark_event_completed(previous_plan.event_title)
+        self._record_read_progress_and_check_unlocks(previous_plan.event_title)
         self._save_task(
             "event-confirmed",
             event_title=previous_plan.event_title,
@@ -2882,6 +3142,40 @@ class StoryAutomation:
                 goal=self.progress.goal,
             )
             if choice is None:
+                if plan.locked_chapters:
+                    # Event has only condition-locked chapters: probe tooltip, defer
+                    # in memory for this run only, and NEVER count as completed.
+                    dep = self._probe_locked_dependency(snapshot_obs, plan)
+                    dep_key = _norm_event_key(plan.event_title)
+                    if dep_key:
+                        if not hasattr(self, "_deferred_locked_events"):
+                            self._deferred_locked_events = {}
+                        self._deferred_locked_events[dep_key] = dep
+                    self.log(
+                        "event-locked-deferred",
+                        event_title=plan.event_title,
+                        condition=dep.raw_condition,
+                        prerequisite=dep.prerequisite_title,
+                        prerequisite_chapter=dep.prerequisite_chapter,
+                        is_story_dependency=dep.is_story_dependency,
+                    )
+                    if dep.raw_condition:
+                        print(
+                            t(
+                                "runner.event_locked_deferred",
+                                title=plan.event_title,
+                                condition=dep.raw_condition,
+                            ),
+                            flush=True,
+                        )
+                    else:
+                        print(t("runner.event_locked_deferred_unknown", title=plan.event_title), flush=True)
+                    if not self.apply_unread_filter_and_enter():
+                        self.log("no-available-content", goal=self.progress.goal.label)
+                        return self._conclude_at_list("no_available_content", finished=True)
+                    plan, snapshot_obs = self._scan_inventory()
+                    continue
+
                 finished_title = plan.event_title
                 # If this completed event alone satisfies an events-count goal,
                 # confirm immediately without unnecessarily entering the next event.
@@ -2891,6 +3185,7 @@ class StoryAutomation:
                 ):
                     self.progress.completed_events += 1
                     self._mark_event_completed(finished_title)
+                    self._record_read_progress_and_check_unlocks(finished_title)
                     self._save_task(
                         "event-confirmed",
                         event_title=finished_title,
@@ -2904,6 +3199,7 @@ class StoryAutomation:
                 # Otherwise (including chapters-count goal not yet satisfied,
                 # events-count goal with more events remaining, or infinite 'all'),
                 # seamlessly leave and switch to the next unread event.
+                self._record_read_progress_and_check_unlocks(finished_title)
                 self.log(
                     "next-event-search",
                     finished_event=finished_title,
@@ -2997,6 +3293,7 @@ class StoryAutomation:
             ):
                 chapters_advanced = result.last_chapter - choice.chapter + 1
             self.progress.completed_chapters += chapters_advanced
+            self._record_read_progress_and_check_unlocks(plan.event_title)
             touched = getattr(self, "_touched_events", None)
             if isinstance(touched, set) and plan.event_title:
                 touched.add(plan.event_title)

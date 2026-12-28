@@ -1148,3 +1148,109 @@ def test_single_frame_other_button_flash_does_not_abort_reading(monkeypatch) -> 
     result = auto.read_until_not_story(continuous=False, start_chapter=1)
     assert result.status == "left_story"
     assert idx["i"] >= 6
+
+
+def test_parse_unlock_dependency_main_event_and_non_story() -> None:
+    from shizuku_wizard.event_catalog import EventCatalog, EventCatalogEntry
+    from shizuku_wizard.story_runner import is_condition_bubble_line, parse_unlock_dependency
+
+    cat = EventCatalog(
+        [
+            EventCatalogEntry(event_id=112, name="水底に影を探して", episode_titles=["25時、ナイトコードで。"]),
+        ]
+    )
+    # Unit main story dependency
+    unit, ch, is_story = parse_unlock_dependency("25時、ナイトコードで。のメインストーリー第1話を読む", catalog=cat)
+    assert unit == "25時、ナイトコードで。"
+    assert ch == 1
+    assert is_story is True
+    assert is_condition_bubble_line("25時、ナイトコードで。のメインストーリー第1話を読む") is True
+    assert is_condition_bubble_line("第1話") is False
+
+    # Quoted event story dependency resolved via EventCatalog
+    ev, ev_ch, ev_is_story = parse_unlock_dependency("イベント「水底に影を探して」第1話を読む", catalog=cat)
+    assert ev == "水底に影を探して"
+    assert ev_ch == 1
+    assert ev_is_story is True
+
+    # Non-story dependency (rank / live)
+    ns_title, ns_ch, ns_is_story = parse_unlock_dependency("ユニットランク5以上", catalog=cat)
+    assert ns_title == ""
+    assert ns_ch is None
+    assert ns_is_story is False
+
+
+def test_locked_card_detection_probe_defer_unlock_and_single_run_isolation(monkeypatch) -> None:
+    from PIL import ImageDraw
+
+    from shizuku_wizard.reading_plan import ReadingPlan
+    from shizuku_wizard.story_runner import _norm_event_key
+
+    monkeypatch.setattr("shizuku_wizard.story_runner.time.sleep", lambda _s: None)
+
+    # Synthetic 2388x1080 image with a dark-gray locked card around 第1話 (x=1268, y=207)
+    locked_img = Image.new("RGB", (2388, 1080), (248, 248, 248))
+    ImageDraw.Draw(locked_img).rectangle((1240, 180, 1980, 310), fill=(124, 124, 124))
+    unlocked_img = Image.new("RGB", (2388, 1080), (248, 248, 248))
+
+    ch_line = OcrLine("第1話", 1.0, 1268, 207, 92, 36)
+    bubble_line = OcrLine("25時、ナイトコードで。のメインストーリー第1話を読む", 1.0, 1268, 135, 704, 33)
+
+    taps: list[tuple[int, int]] = []
+    ocr_calls = {"n": 0}
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def screenshot(self) -> Image.Image:
+            return locked_img
+
+        def tap(self, x: int, y: int) -> None:
+            taps.append((x, y))
+
+    class FakeOcr:
+        def recognize(self, _image: Image.Image) -> list[OcrLine]:
+            ocr_calls["n"] += 1
+            return [bubble_line, ch_line, OcrLine("最初からあった歌", 0.98, 1268, 243, 264, 41)]
+
+    auto = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+
+    # 1) _ordered_chapter_lines must ignore the tooltip bubble and pick the real 第1話 line
+    obs_locked = Observation(image=locked_img, lines=[bubble_line, ch_line], path=Path("locked.png"))
+    ordered = auto._ordered_chapter_lines(obs_locked)
+    assert ordered == [(1, ch_line)]
+    assert auto._statuses_in_frame(obs_locked) == {1: "locked"}
+
+    # White unlocked card is NOT locked
+    obs_unlocked = Observation(image=unlocked_img, lines=[ch_line], path=Path("unlocked.png"))
+    assert auto._statuses_in_frame(obs_unlocked) == {1: "read"}
+
+    # 2) Probing the locked card taps it once, reads the bubble, and resolves prerequisite
+    plan = ReadingPlan.from_inventory(
+        device="fake:5555",
+        event_title="VIRTUAL SINGER 誰もいないセカイ編",
+        statuses={1: "locked"},
+        visual_order=[1],
+    )
+    assert plan.queue == []
+    assert plan.locked_chapters == [1]
+
+    dep = auto._probe_locked_dependency(obs_locked, plan)
+    assert len(taps) == 1
+    assert dep.is_story_dependency is True
+    assert dep.prerequisite_title == "25時、ナイトコードで。"
+    assert dep.prerequisite_chapter == 1
+
+    # 3) Defer in memory -> skipped in event_list -> unlocked automatically when prerequisite is read
+    auto._deferred_locked_events[_norm_event_key(plan.event_title)] = dep
+    assert auto._is_deferred_locked_title("VIRTUAL SINGER 誰もいないセカイ編") is True
+    assert auto._is_deferred_locked_title("25時、ナイトコードで。") is False
+
+    released = auto._record_read_progress_and_check_unlocks("25時、ナイトコードで。")
+    assert released == ["VIRTUAL SINGER 誰もいないセカイ編"]
+    assert auto._is_deferred_locked_title("VIRTUAL SINGER 誰もいないセカイ編") is False
+
+    # 4) Strict single-run-only isolation: a fresh StoryAutomation instance starts with zero deferred locks
+    fresh = StoryAutomation(Paths.discover(), FakeClient(), ocr=FakeOcr())  # type: ignore[arg-type]
+    assert fresh._deferred_locked_events == {}
+    assert fresh._read_progress_since_defer is False

@@ -635,6 +635,15 @@ def summarize_log_line(raw_line: str) -> str | None:
             return t("feed.reset_app_restart")
         if event == "reset-recovery-reached-home":
             return t("feed.reset_recovery_reached_home")
+        if event == "event-locked-deferred":
+            title = str(payload.get("event_title") or t("feed.event_fallback_title"))
+            cond = str(payload.get("condition") or "").strip()
+            if cond:
+                return t("feed.event_locked_deferred", title=title, condition=cond)
+            return t("feed.event_locked_deferred_unknown", title=title)
+        if event == "locked-dependency-satisfied":
+            title = str(payload.get("unlocked_event") or t("feed.event_fallback_title"))
+            return t("feed.locked_dependency_satisfied", title=title)
         if event == "download-dialog-seen":
             return t("feed.download_dialog_seen")
         if event == "notice-dialog-seen":
