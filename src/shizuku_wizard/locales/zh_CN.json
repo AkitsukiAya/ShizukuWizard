@@ -459,6 +459,7 @@
     "hint_brightness_perm": "[提示] 无法通过 ADB 自动调低屏幕亮度（部分手机需开启“USB调试（安全设置）”），将继续运行。",
     "err_unsupported_size": "画面尺寸 {size} 不是受支持的横屏尺寸",
     "err_unexpected_size": "截图尺寸 {size} 不是受支持的横屏画面，已停止；参见：{path}",
+    "err_left_game_unexpected_size": "检测到手机前台已离开游戏（当前应用：{package}，画面尺寸 {size}），已安全停止；参见：{path}",
     "err_no_progress": "还没有本次任务进度，不能保存",
     "err_save_progress": "无法保存任务进度：{error}",
     "err_maintenance": "检测到游戏维护或强制更新弹窗，已安全停止，请稍后手动处理。参见：{path}",

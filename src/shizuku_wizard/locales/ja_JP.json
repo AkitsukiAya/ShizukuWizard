@@ -459,6 +459,7 @@
     "hint_brightness_perm": "[ヒント] ADB で画面輝度を下げられませんでした（一部機種は「USB デバッグ（セキュリティ設定）」が必要）。このまま続行します。",
     "err_unsupported_size": "画面解像度 {size} は対応する横画面サイズではありません",
     "err_unexpected_size": "スクリーンショットサイズ {size} が対応する横画面ではないため停止しました。参照：{path}",
+    "err_left_game_unexpected_size": "端末の前面アプリがゲームから切り替わりました（現在：{package}、サイズ {size}）。安全のため停止しました。参照：{path}",
     "err_no_progress": "現在のタスク進捗がないため保存できません",
     "err_save_progress": "タスク進捗を保存できません：{error}",
     "err_maintenance": "メンテナンスまたは強制アップデートを検出したため安全停止しました。後ほど手動でご確認ください。参照：{path}",

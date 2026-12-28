@@ -8,6 +8,7 @@ Input calls are throttled to a quiet human-speed cadence.
 from __future__ import annotations
 
 import io
+import re
 import subprocess
 import time
 from collections.abc import Sequence
@@ -251,6 +252,23 @@ class AdbClient:
             return self.shell(("dumpsys", "window"))
         except DeviceError:
             return ""
+
+    def current_foreground_package(self) -> str | None:
+        """Best-effort read-only extraction of the foreground Android package name."""
+        raw = self.foreground()
+        if not raw:
+            return None
+        for marker in ("mCurrentFocus=", "mFocusedApp="):
+            for line in raw.splitlines():
+                if marker not in line:
+                    continue
+                tail = line.split(marker, 1)[1].strip()
+                if not tail or tail.startswith("null"):
+                    continue
+                match = re.search(r"([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/", tail)
+                if match:
+                    return match.group(1)
+        return None
 
     @staticmethod
     def _parse_optional_int(raw: str) -> int | None:

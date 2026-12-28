@@ -12,6 +12,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -77,12 +78,35 @@ def _norm(text: str) -> str:
     return "".join(ch for ch in nfkc if ch.isalnum())
 
 
-def _fetch_json(urls: tuple[str, ...], *, timeout: float = 8.0) -> Any | None:
+def _fetch_json(
+    urls: tuple[str, ...],
+    *,
+    timeout: float = 6.0,
+    total_budget: float = 20.0,
+) -> Any | None:
+    """Fetch JSON from ordered mirrors (Moesekai primary first) within a strict time budget."""
+    deadline = time.monotonic() + max(timeout, total_budget)
     for url in urls:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.5:
+            break
+        req_timeout = min(timeout, remaining)
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "ShizukuWizard/0.1"})
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
+            with urllib.request.urlopen(req, timeout=req_timeout) as resp:
+                chunks: list[bytes] = []
+                timed_out = False
+                while True:
+                    if time.monotonic() > deadline:
+                        timed_out = True
+                        break
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                if timed_out:
+                    continue
+                raw = b"".join(chunks).decode("utf-8", errors="replace")
             return json.loads(raw)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError):
             continue
@@ -108,6 +132,55 @@ class EventCatalog:
 
     def __init__(self, entries: list[EventCatalogEntry] | None = None) -> None:
         self.entries: list[EventCatalogEntry] = entries or []
+        self._refresh_lock = threading.Lock()
+        self._refresh_thread: threading.Thread | None = None
+        self._refresh_started: bool = False
+
+    @staticmethod
+    def _save_cache(work_dir: Path, entries: list[EventCatalogEntry]) -> None:
+        try:
+            work_dir.mkdir(parents=True, exist_ok=True)
+            cache_path = work_dir / CATALOG_CACHE_FILENAME
+            data = {
+                "fetched_at": time.time(),
+                "entries": [
+                    {
+                        "id": e.event_id,
+                        "name": e.name,
+                        "episodes": e.episode_titles,
+                        "assetbundle": e.assetbundle_name,
+                        "scenarios": e.scenario_ids,
+                        **({"opening": e.opening_title} if e.opening_title else {}),
+                    }
+                    for e in entries
+                ],
+            }
+            tmp = cache_path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(cache_path)
+        except OSError:
+            pass
+
+    def start_background_refresh(self, work_dir: Path) -> bool:
+        """Start a daemon thread to refresh the catalog from Moesekai/mirrors without blocking."""
+        with self._refresh_lock:
+            if self._refresh_started:
+                return False
+            self._refresh_started = True
+
+            def _worker() -> None:
+                try:
+                    fresh = self._fetch_from_network()
+                    if fresh:
+                        self.entries = fresh
+                        self._save_cache(work_dir, fresh)
+                except Exception:  # noqa: BLE001 - background catalog refresh is strictly best-effort
+                    pass
+
+            thread = threading.Thread(target=_worker, name="sw-catalog-refresh", daemon=True)
+            self._refresh_thread = thread
+            thread.start()
+            return True
 
     @classmethod
     def load_or_fetch(
@@ -116,6 +189,7 @@ class EventCatalog:
         *,
         ttl_seconds: float = CACHE_TTL_SECONDS,
         allow_network: bool = True,
+        async_refresh: bool = False,
     ) -> EventCatalog:
         cache_path = work_dir / CATALOG_CACHE_FILENAME
         cached_entries: list[EventCatalogEntry] = []
@@ -152,29 +226,14 @@ class EventCatalog:
         if cache_fresh or not allow_network:
             return cls(cached_entries)
 
+        if async_refresh:
+            catalog = cls(cached_entries)
+            catalog.start_background_refresh(work_dir)
+            return catalog
+
         fresh = cls._fetch_from_network()
         if fresh:
-            try:
-                work_dir.mkdir(parents=True, exist_ok=True)
-                data = {
-                    "fetched_at": time.time(),
-                    "entries": [
-                        {
-                            "id": e.event_id,
-                            "name": e.name,
-                            "episodes": e.episode_titles,
-                            "assetbundle": e.assetbundle_name,
-                            "scenarios": e.scenario_ids,
-                            **({"opening": e.opening_title} if e.opening_title else {}),
-                        }
-                        for e in fresh
-                    ],
-                }
-                tmp = cache_path.with_suffix(".json.tmp")
-                tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-                tmp.replace(cache_path)
-            except OSError:
-                pass
+            cls._save_cache(work_dir, fresh)
             return cls(fresh)
 
         return cls(cached_entries)

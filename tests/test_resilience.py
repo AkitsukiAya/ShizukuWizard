@@ -1386,3 +1386,123 @@ def test_unit_stories_catalog_normalizes_noisy_ocr_titles_and_opening() -> None:
     assert auto._lookup_episode_title("25時、ナイトコードで。 メインストーリー", 0, chapter_subtitle_hint="オニ粥") == "オープニング"
     assert auto._lookup_episode_title("25時、ナイトコードで。 メインストーリー", 1) == "真夜中のサークル"
     assert auto._lookup_episode_title("VIRTUAL SINGER ワンダーランドのセカイ編", 1) == "着ぐるみワンダーランド"
+
+
+def test_event_catalog_async_refresh_does_not_block_and_prefers_moesekai(monkeypatch) -> None:
+    import json
+    import tempfile
+    import threading
+    import time as _time
+
+    from shizuku_wizard import event_catalog as ec
+
+    assert ec.EVENTS_URLS[0].startswith("https://metadata.exmeaning.com/")
+    assert ec.EVENT_STORIES_URLS[0].startswith("https://metadata.exmeaning.com/")
+    assert ec.UNIT_STORIES_URLS[0].startswith("https://metadata.exmeaning.com/")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        # Seed an outdated cache missing unit stories so a refresh is triggered
+        stale_cache = tmp_path / ec.CATALOG_CACHE_FILENAME
+        stale_cache.write_text(
+            json.dumps(
+                {
+                    "fetched_at": _time.time() - 999999,
+                    "entries": [{"id": 1, "name": "旧イベント", "episodes": ["第1話"]}],
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+        release_net = threading.Event()
+
+        def slow_fetch() -> list[ec.EventCatalogEntry]:
+            release_net.wait(timeout=5.0)
+            return [
+                ec.EventCatalogEntry(
+                    event_id=10,
+                    name="新イベント",
+                    episode_titles=["新第1話"],
+                    assetbundle_name="event_10",
+                    scenario_ids=["event_10_01"],
+                ),
+                ec.EventCatalogEntry(
+                    event_id=-5,
+                    name="25時、ナイトコードで。 メインストーリー",
+                    episode_titles=["真夜中のサークル"],
+                    scenario_ids=["nightcode_01_01"],
+                    opening_title="オープニング",
+                ),
+            ]
+
+        monkeypatch.setattr(ec.EventCatalog, "_fetch_from_network", staticmethod(slow_fetch))
+
+        t0 = _time.monotonic()
+        cat = ec.EventCatalog.load_or_fetch(tmp_path, async_refresh=True)
+        elapsed = _time.monotonic() - t0
+        assert elapsed < 0.5
+        assert [e.name for e in cat.entries] == ["旧イベント"]
+
+        release_net.set()
+        assert cat._refresh_thread is not None
+        cat._refresh_thread.join(timeout=3.0)
+        assert any(e.name == "新イベント" for e in cat.entries)
+        assert any(e.event_id == -5 for e in cat.entries)
+        saved = json.loads(stale_cache.read_text(encoding="utf-8"))
+        assert any(item["id"] == -5 for item in saved["entries"])
+
+
+def test_stale_observation_prevents_blind_tap_and_reports_foreground_package() -> None:
+    import tempfile
+    import time as _time
+
+    import pytest
+
+    from shizuku_wizard.device_io import AdbClient
+
+    # Verify AdbClient.current_foreground_package skips null lines and extracts package name
+    dummy_adb = AdbClient.__new__(AdbClient)
+    dummy_adb.foreground = lambda: (  # type: ignore[method-assign]
+        "  mCurrentFocus=null\n"
+        "  mFocusedApp=null\n"
+        "  mCurrentFocus=Window{4bd90b5 u0 com.autonavi.minimap/com.autonavi.map.activity.NewMapActivity type=1 }\n"
+    )
+    assert dummy_adb.current_foreground_package() == "com.autonavi.minimap"
+
+    # Simulate a stale event_list observation while the phone was killed back to portrait launcher
+    landscape = Image.new("RGB", (2388, 1080), "white")
+    portrait = Image.new("RGB", (1080, 2388), "white")
+
+    class FakeClient:
+        serial = "fake:5555"
+
+        def __init__(self) -> None:
+            self.taps: list[tuple[int, int]] = []
+
+        def screenshot(self) -> Image.Image:
+            return portrait
+
+        def tap(self, x: int, y: int) -> None:
+            self.taps.append((x, y))
+
+        def current_foreground_package(self) -> str:
+            return "com.bbk.launcher2"
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        client = FakeClient()
+        auto = StoryAutomation(Paths.discover(), client, ocr=object())  # type: ignore[arg-type]
+        stale_obs = Observation(
+            image=landscape,
+            lines=[
+                OcrLine("開催順", 0.99, 1966, 45, 96, 36),
+                OcrLine("開催中", 0.99, 300, 610, 90, 32),
+                OcrLine("VIRTUAL SINGER Memories", 0.99, 1200, 640, 420, 60),
+            ],
+            path=Path(tmpdir) / "0008-event-list-scroll-top.png",
+            captured_at=_time.monotonic() - 120.0,
+        )
+        with pytest.raises(StoryAutomationError) as exc_info:
+            auto._skip_ongoing_events(stale_obs)
+        assert client.taps == []
+        assert "com.bbk.launcher2" in str(exc_info.value)

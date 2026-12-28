@@ -459,6 +459,7 @@
     "hint_brightness_perm": "[Hint] Could not lower screen brightness via ADB (some phones require \"USB Debugging (Security Settings)\"). Continuing anyway.",
     "err_unsupported_size": "Screen size {size} is not a supported landscape resolution",
     "err_unexpected_size": "Screenshot size {size} is not a supported landscape screen; stopped. See: {path}",
+    "err_left_game_unexpected_size": "Detected that the phone left the game (foreground app: {package}, screen size {size}); safely stopped. See: {path}",
     "err_no_progress": "No active task progress to save",
     "err_save_progress": "Failed to save task progress: {error}",
     "err_maintenance": "Detected maintenance or forced update popup; safely stopped. Please handle manually later. See: {path}",

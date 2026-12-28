@@ -18,7 +18,7 @@ import threading
 import time
 import unicodedata
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -90,6 +90,7 @@ DIALOGUE_MATCH_FAST_INTERVAL_SECONDS = 1.5
 MAX_LIST_SCAN_PAGES = 24
 SKIP_ROW_MAX_DISTANCE = 90
 PJSK_JP_PACKAGE = "com.sega.pjsekai"
+STALE_OBSERVATION_SECONDS = 15.0
 RESET_DIALOG_LOOP_THRESHOLD = 4
 MAX_RESET_APP_RESTARTS = 2
 READING_KINDS = {"story", "narration"}
@@ -161,6 +162,7 @@ class Observation:
     image: Image.Image
     lines: list[OcrLine]
     path: Path
+    captured_at: float = field(default_factory=time.monotonic)
 
     @property
     def joined(self) -> str:
@@ -865,11 +867,53 @@ class StoryAutomation:
             except Exception:  # noqa: BLE001 - preview must never interrupt automation
                 pass
 
+    def _current_foreground_package(self) -> str | None:
+        fn = getattr(self.client, "current_foreground_package", None)
+        if not callable(fn):
+            return None
+        try:
+            pkg = fn()
+        except Exception:  # noqa: BLE001 - best-effort diagnostic guard
+            return None
+        return str(pkg).strip() if pkg else None
+
+    def _get_event_catalog(self) -> EventCatalog | None:
+        """Return the EventCatalog immediately using local cache + background async refresh."""
+        catalog = getattr(self, "_event_catalog", None)
+        if catalog is not None:
+            return catalog
+        layout = getattr(self, "layout", None)
+        if layout is None:
+            return None
+        catalog = EventCatalog.load_or_fetch(layout.work, async_refresh=True)
+        self._event_catalog = catalog
+        return catalog
+
+    def _ensure_fresh_observation(
+        self,
+        obs: Observation,
+        label: str,
+        *,
+        max_age: float = STALE_OBSERVATION_SECONDS,
+    ) -> Observation:
+        """Re-capture the screen if ``obs`` is older than ``max_age`` so taps never hit stale coords."""
+        age = time.monotonic() - getattr(obs, "captured_at", time.monotonic())
+        if age <= max_age:
+            return obs
+        self.log("stale-observation-refresh", label=label, age_seconds=round(age, 1), frame=obs.path.name)
+        return self.observe(label)
+
     def observe(self, label: str) -> Observation:
         image = self.client.screenshot()
         if not is_supported_landscape(image.size):
             self._update_live_preview(image, "unknown", force=True)
             path = self._save(image, "unexpected-size")
+            fg_pkg = self._current_foreground_package()
+            if fg_pkg and fg_pkg != PJSK_JP_PACKAGE:
+                self.log("foreground-left-game", package=fg_pkg, size=image.size, frame=path.name)
+                raise StoryAutomationError(
+                    t("runner.err_left_game_unexpected_size", package=fg_pkg, size=image.size, path=path)
+                )
             raise StoryAutomationError(t("runner.err_unexpected_size", size=image.size, path=path))
         self._screen_size = image.size
         lines = self.ocr.recognize(image)
@@ -1587,6 +1631,18 @@ class StoryAutomation:
             if kaisai is None and not is_deferred:
                 return obs
             self._check_user_stop()
+            fresh_obs = self._ensure_fresh_observation(obs, "event-list-skip-refresh")
+            if fresh_obs is not obs:
+                obs = fresh_obs
+                if obs.kind != "event_list":
+                    raise StoryAutomationError(t("runner.err_unknown_screen", kind=obs.kind, path=obs.path))
+                kaisai = self._selected_event_ongoing_line(obs)
+                before_title = self._normalize_event_list_title(
+                    event_title_from_event_list_lines(obs.lines, obs.image.size)
+                )
+                is_deferred = self._is_deferred_locked_title(before_title)
+                if kaisai is None and not is_deferred:
+                    return obs
             width, height = obs.image.size
             scale = ui_scale((width, height))
             before_fp = _left_column_fingerprint(obs.image)
@@ -1681,6 +1737,9 @@ class StoryAutomation:
             if skipped_obs is None:
                 return False
         obs = skipped_obs
+        obs = self._ensure_fresh_observation(obs, "event-list-confirm-refresh")
+        if obs.kind != "event_list":
+            raise StoryAutomationError(t("runner.err_unknown_screen", kind=obs.kind, path=obs.path))
         confirm = find_line(obs.lines, "決定")
         if confirm is None:
             self.log("filter-empty-no-confirm", frame=obs.path.name)
@@ -1878,12 +1937,8 @@ class StoryAutomation:
         chapter_subtitles: list[str],
         chapter_subtitles_by_number: dict[int, str] | None = None,
     ) -> str | None:
-        layout = getattr(self, "layout", None)
         try:
-            catalog = getattr(self, "_event_catalog", None)
-            if catalog is None and layout is not None:
-                catalog = EventCatalog.load_or_fetch(layout.work)
-                self._event_catalog = catalog
+            catalog = self._get_event_catalog()
             if catalog is None:
                 return None
             return catalog.resolve_title(
@@ -1901,12 +1956,8 @@ class StoryAutomation:
         chapter_subtitles: list[str],
         chapter_subtitles_by_number: dict[int, str] | None = None,
     ) -> list[str]:
-        layout = getattr(self, "layout", None)
         try:
-            catalog = getattr(self, "_event_catalog", None)
-            if catalog is None and layout is not None:
-                catalog = EventCatalog.load_or_fetch(layout.work)
-                self._event_catalog = catalog
+            catalog = self._get_event_catalog()
             if catalog is None:
                 return []
             return catalog.find_candidate_events(
@@ -2296,12 +2347,8 @@ class StoryAutomation:
     ) -> str | None:
         if chapter_number < 0:
             return None
-        layout = getattr(self, "layout", None)
         try:
-            catalog = getattr(self, "_event_catalog", None)
-            if catalog is None and layout is not None:
-                catalog = EventCatalog.load_or_fetch(layout.work)
-                self._event_catalog = catalog
+            catalog = self._get_event_catalog()
             if catalog is None:
                 return "オープニング" if chapter_number == 0 else None
             if event_title:
@@ -2366,11 +2413,8 @@ class StoryAutomation:
         def _start_event_dialogue_prefetch(target_event: str, from_ch: int) -> None:
             def _prefetch() -> None:
                 try:
-                    cat = getattr(self, "_event_catalog", None)
+                    cat = self._get_event_catalog()
                     layout = getattr(self, "layout", None)
-                    if cat is None and layout is not None:
-                        cat = EventCatalog.load_or_fetch(layout.work)
-                        self._event_catalog = cat
                     if cat is None or layout is None:
                         return
                     loaded = cat.fetch_event_dialogues(
@@ -2398,11 +2442,8 @@ class StoryAutomation:
 
                 def _prefetch_candidates() -> None:
                     try:
-                        cat = getattr(self, "_event_catalog", None)
+                        cat = self._get_event_catalog()
                         layout = getattr(self, "layout", None)
-                        if cat is None and layout is not None:
-                            cat = EventCatalog.load_or_fetch(layout.work)
-                            self._event_catalog = cat
                         if cat is None or layout is None:
                             return
                         for cand_name in ambiguous_candidates:
