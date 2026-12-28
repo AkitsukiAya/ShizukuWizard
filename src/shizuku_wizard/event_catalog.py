@@ -212,7 +212,7 @@ class EventCatalog:
                             )
                         )
                 has_scenario_meta = any(e.assetbundle_name and e.scenario_ids for e in cached_entries)
-                has_unit_stories = any(e.event_id < 0 for e in cached_entries)
+                has_unit_stories = any(e.event_id < 0 and e.assetbundle_name for e in cached_entries)
                 if (
                     cached_entries
                     and has_scenario_meta
@@ -303,10 +303,15 @@ class EventCatalog:
             chapters = unit_obj.get("chapters")
             if not isinstance(chapters, list) or not chapters:
                 continue
+            chapter_assetbundle = ""
             all_eps: list[dict[str, Any]] = []
             for ch in chapters:
-                if isinstance(ch, dict) and isinstance(ch.get("episodes"), list):
-                    all_eps.extend(ep for ep in ch["episodes"] if isinstance(ep, dict))
+                if isinstance(ch, dict):
+                    ab = str(ch.get("assetbundleName") or "").strip()
+                    if ab and not chapter_assetbundle:
+                        chapter_assetbundle = ab
+                    if isinstance(ch.get("episodes"), list):
+                        all_eps.extend(ep for ep in ch["episodes"] if isinstance(ep, dict))
             all_eps.sort(
                 key=lambda ep: ep.get("episodeNo") if isinstance(ep.get("episodeNo"), int) else 9999
             )
@@ -330,6 +335,7 @@ class EventCatalog:
                             event_id=ev_id,
                             name=canonical_name,
                             episode_titles=ep_titles,
+                            assetbundle_name=chapter_assetbundle,
                             scenario_ids=sc_ids,
                             opening_title=opening,
                         )
@@ -352,6 +358,7 @@ class EventCatalog:
                                 event_id=ev_id,
                                 name=canonical_name,
                                 episode_titles=grouped[prefix][0],
+                                assetbundle_name=chapter_assetbundle,
                                 scenario_ids=grouped[prefix][1],
                             )
                         )
@@ -574,7 +581,8 @@ class EventCatalog:
             return {}
 
         cache_dir = work_dir / SCENARIO_CACHE_DIRNAME
-        cache_file = cache_dir / f"event_{entry.event_id}.json"
+        cache_stem = f"unit_{abs(entry.event_id)}" if entry.event_id < 0 else f"event_{entry.event_id}"
+        cache_file = cache_dir / f"{cache_stem}.json"
         cached: dict[int, list[str]] = {}
         if cache_file.is_file():
             try:
@@ -594,10 +602,16 @@ class EventCatalog:
                 continue
             if not allow_network:
                 continue
-            urls = tuple(
-                f"{domain}/sekai-jp-assets/event_story/{entry.assetbundle_name}/scenario/{sc_id}.json"
-                for domain in SCENARIO_DOMAINS
-            )
+            if entry.event_id < 0:
+                urls = tuple(
+                    f"{domain}/sekai-jp-assets/scenario/unitstory/{entry.assetbundle_name}/{sc_id}.json"
+                    for domain in SCENARIO_DOMAINS
+                )
+            else:
+                urls = tuple(
+                    f"{domain}/sekai-jp-assets/event_story/{entry.assetbundle_name}/scenario/{sc_id}.json"
+                    for domain in SCENARIO_DOMAINS
+                )
             payload = _fetch_json(urls, timeout=8.0)
             if not isinstance(payload, dict):
                 continue

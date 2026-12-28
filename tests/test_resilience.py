@@ -1506,3 +1506,60 @@ def test_stale_observation_prevents_blind_tap_and_reports_foreground_package() -
             auto._skip_ongoing_events(stale_obs)
         assert client.taps == []
         assert "com.bbk.launcher2" in str(exc_info.value)
+
+
+def test_unit_story_dialogue_fetch_uses_unitstory_cdn_path(monkeypatch) -> None:
+    import tempfile
+
+    from shizuku_wizard import event_catalog as ec
+
+    sample_unit_stories = [
+        {
+            "unit": "school_refusal",
+            "chapters": [
+                {
+                    "id": 6,
+                    "assetbundleName": "school-refusal-story-chapter",
+                    "episodes": [
+                        {"episodeNo": 1, "title": "オープニング", "scenarioId": "nightcode_01_00"},
+                        {"episodeNo": 2, "title": "真夜中のサークル", "scenarioId": "nightcode_01_01"},
+                        {"episodeNo": 3, "title": "それぞれの場所", "scenarioId": "nightcode_01_02"},
+                    ],
+                }
+            ],
+        },
+        {
+            "unit": "piapro",
+            "chapters": [
+                {
+                    "id": 1,
+                    "assetbundleName": "piapro-story-chapter",
+                    "episodes": [
+                        {"episodeNo": 1, "title": "教室のセカイ", "scenarioId": "vsleo_01_01"},
+                    ],
+                }
+            ],
+        },
+    ]
+    entries = ec.EventCatalog._parse_unit_stories(sample_unit_stories)
+    cat = ec.EventCatalog(entries)
+
+    requested_urls: list[tuple[str, ...]] = []
+
+    def fake_fetch_json(urls: tuple[str, ...], **_kwargs):
+        requested_urls.append(urls)
+        return {"TalkData": [{"Body": "こんな曲じゃ足りない……"}]}
+
+    monkeypatch.setattr(ec, "_fetch_json", fake_fetch_json)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        work = Path(tmpdir)
+        dialogues = cat.fetch_event_dialogues(work, "25時、ナイトコードで。 メインストーリー", from_chapter=1)
+        assert dialogues[1] == ["こんな曲じゃ足りない"]
+        assert dialogues[2] == ["こんな曲じゃ足りない"]
+        assert requested_urls[0][0].endswith("/sekai-jp-assets/scenario/unitstory/school-refusal-story-chapter/nightcode_01_01.json")
+        assert (work / ec.SCENARIO_CACHE_DIRNAME / "unit_5.json").is_file()
+
+        vs_dialogues = cat.fetch_event_dialogues(work, "VIRTUAL SINGER 教室のセカイ編", from_chapter=1)
+        assert vs_dialogues[1] == ["こんな曲じゃ足りない"]
+        assert requested_urls[-1][0].endswith("/sekai-jp-assets/scenario/unitstory/piapro-story-chapter/vsleo_01_01.json")
